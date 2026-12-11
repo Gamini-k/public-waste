@@ -619,7 +619,8 @@ SET public = false,
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
 
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+-- Supabase manages RLS on storage.objects. Do not alter the managed table here;
+-- the policies below are applied to its existing RLS configuration.
 
 CREATE POLICY pwm_evidence_select_allowed
 ON storage.objects AS PERMISSIVE
