@@ -1,0 +1,26 @@
+node_modules/
+dist/
+dist-ssr/
+.vercel/
+
+# Environment files can contain credentials.
+.env*
+!.env.example
+
+# Supabase local state
+supabase/.temp/
+
+# Logs and local debug output
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editor and operating-system files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.sw?
