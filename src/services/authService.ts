@@ -14,7 +14,6 @@ export interface RegistrationDetails {
   phone: string
   password: string
   address: string
-  wardId: string
 }
 
 export interface UserProfile {
@@ -87,7 +86,6 @@ export async function signUpWithPassword(
         full_name: details.fullName,
         phone: details.phone,
         address: details.address,
-        ward_id: details.wardId,
       },
     },
   })

@@ -7,16 +7,13 @@ import { z } from 'zod'
 import { AuthMessage } from '../../components/auth/AuthMessage.tsx'
 import { AuthPageShell } from '../../components/auth/AuthPageShell.tsx'
 import { Button } from '../../components/ui/Button.tsx'
-import { SelectField } from '../../components/ui/SelectField.tsx'
 import { TextField } from '../../components/ui/TextField.tsx'
 import { useAuth } from '../../context/useAuth.ts'
 import { getFriendlyAuthError } from '../../services/authErrors.ts'
 import {
   getDashboardPath,
   getOwnProfile,
-  getRegistrationWards,
   signUpWithPassword,
-  type RegistrationWard,
 } from '../../services/authService.ts'
 
 const registrationSchema = z
@@ -30,7 +27,6 @@ const registrationSchema = z
       .max(32, 'Phone number must be 32 characters or fewer.')
       .regex(/^\+?[0-9\s().-]+$/, 'Use digits and standard phone punctuation only.'),
     address: z.string().trim().min(3, 'Enter your address.').max(500),
-    wardId: z.string().uuid('Choose your ward.'),
     password: z
       .string()
       .min(8, 'Use at least 8 characters.')
@@ -45,9 +41,6 @@ const registrationSchema = z
 type RegistrationValues = z.infer<typeof registrationSchema>
 
 export function RegisterPage() {
-  const [wards, setWards] = useState<RegistrationWard[]>([])
-  const [wardsLoading, setWardsLoading] = useState(true)
-  const [wardsError, setWardsError] = useState<string | null>(null)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [passwordVisible, setPasswordVisible] = useState(false)
@@ -65,28 +58,10 @@ export function RegisterPage() {
       email: '',
       phone: '',
       address: '',
-      wardId: '',
       password: '',
       confirmPassword: '',
     },
   })
-
-  useEffect(() => {
-    let active = true
-    void getRegistrationWards()
-      .then((availableWards) => {
-        if (active) setWards(availableWards)
-      })
-      .catch((error: unknown) => {
-        if (active) setWardsError(getFriendlyAuthError(error))
-      })
-      .finally(() => {
-        if (active) setWardsLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
 
   useEffect(() => {
     if (session && profile && !profileLoading && profile.account_status === 'active') {
@@ -104,7 +79,6 @@ export function RegisterPage() {
         phone: values.phone.trim(),
         password: values.password,
         address: values.address.trim(),
-        wardId: values.wardId,
       })
 
       if (!result.session || !result.user) {
@@ -133,7 +107,6 @@ export function RegisterPage() {
       <form className="grid gap-5" noValidate onSubmit={onSubmit}>
         {requestError && <AuthMessage>{requestError}</AuthMessage>}
         {successMessage && <AuthMessage tone="success">{successMessage}</AuthMessage>}
-        {wardsError && <AuthMessage>{wardsError}</AuthMessage>}
         <TextField
           autoComplete="name"
           error={errors.fullName?.message}
@@ -174,23 +147,6 @@ export function RegisterPage() {
           required
           {...register('address')}
         />
-        <SelectField
-          error={errors.wardId?.message}
-          label="Ward"
-          options={wards.map((ward) => ({
-            label: `${ward.ward_number} · ${ward.ward_name}`,
-            value: ward.id,
-          }))}
-          placeholder={wardsLoading ? 'Loading wards…' : 'Choose your ward'}
-          required
-          {...register('wardId')}
-          disabled={wardsLoading || wards.length === 0 || Boolean(wardsError)}
-        />
-        {!wardsLoading && !wardsError && wards.length === 0 && (
-          <p className="text-muted -mt-3 text-xs">
-            No wards have been configured yet. Contact an administrator to continue.
-          </p>
-        )}
         <div className="relative">
           <TextField
             autoComplete="new-password"
@@ -231,7 +187,6 @@ export function RegisterPage() {
         </AuthMessage>
         <Button
           className="w-full"
-          disabled={wardsLoading || wards.length === 0 || Boolean(wardsError)}
           loading={isSubmitting}
           type="submit"
         >
