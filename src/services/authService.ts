@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { getSupabaseClient } from '../lib/supabase.ts'
 import { stopActiveWorkerLocationTracking } from './gpsService.ts'
 import { type UserRole } from '../types/waste.ts'
-import { getDashboardPath } from '../utils/rbac.ts'
+import { getDashboardPath, SUPER_ADMIN_LOGIN_EMAIL } from '../utils/rbac.ts'
 
 export { getDashboardPath }
 
@@ -148,6 +148,12 @@ export async function getOwnProfile(userId: string): Promise<UserProfile> {
   }
 
   const parsed = userProfileSchema.parse(data)
+  if (
+    (parsed.role === 'super_admin' || parsed.role === 'admin') &&
+    parsed.email.toLowerCase() !== SUPER_ADMIN_LOGIN_EMAIL
+  ) {
+    throw new Error('This account is not authorized for Super Admin access.')
+  }
   if (parsed.role === 'ward_admin') {
     const { data: wardAdminRows, error: wardError } = await client
       .from('ward_admins')

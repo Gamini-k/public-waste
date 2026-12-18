@@ -304,6 +304,17 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
             </Link>
           </p>
         )}
+        {activePortal === 'admin' && (
+          <p className="text-mist text-center text-sm">
+            Super Admin?{' '}
+            <Link
+              className="text-neon hover:text-ink font-medium"
+              to="/login/super-admin"
+            >
+              Use the dedicated sign-in
+            </Link>
+          </p>
+        )}
       </form>
       {sessionLoading || profileLoading ? (
         <span className="sr-only">Checking your current session</span>

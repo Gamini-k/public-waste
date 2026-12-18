@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'
+﻿import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -17,6 +17,27 @@ test('staff provisioning remains server-side and validates password confirmation
   assert.match(functionSource, /SUPABASE_SERVICE_ROLE_KEY|serviceClient\(\)/)
   assert.match(functionSource, /deleteUser/)
   assert.match(functionSource, /assignedWardIds\.includes\(input\.wardId\)/)
+})
+
+test('Super Admin has a dedicated sign-in route and an email allowlist at every trusted boundary', () => {
+  const app = read('src/App.tsx')
+  const page = read('src/pages/public/SuperAdminLoginPage.tsx')
+  const authService = read('src/services/authService.ts')
+  const edgeAuth = read('supabase/functions/_shared/auth.ts')
+  const migration = read(
+    'supabase/migrations/20261218110000_super_admin_email_allowlist.sql',
+  )
+
+  assert.match(app, /path="login\/super-admin"/)
+  assert.match(page, /SUPER_ADMIN_LOGIN_EMAIL/)
+  assert.match(page, /signInWithPassword/)
+  assert.match(page, /profile\.role === 'super_admin'/)
+  assert.match(authService, /not authorized for Super Admin access/)
+  assert.match(edgeAuth, /AUTHORIZED_SUPER_ADMIN_EMAIL/)
+  assert.match(migration, /JOIN auth\.users AS u ON u\.id = p\.id/)
+  assert.match(migration, /admin\.demo@example\.com/)
+  assert.match(migration, /pwm_profiles_super_admin_email_guard/)
+  assert.doesNotMatch(page, /12122007/)
 })
 
 test('Ward Admin lifecycle changes are role-checked, self-protected, and audited in SQL', () => {

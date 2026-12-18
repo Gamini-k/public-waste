@@ -1,10 +1,11 @@
-import {
+﻿import {
   createClient,
   type SupabaseClient,
   type User,
 } from 'npm:@supabase/supabase-js@2.120.0'
 
 export type AppRole = 'citizen' | 'worker' | 'ward_admin' | 'super_admin' | 'admin'
+const AUTHORIZED_SUPER_ADMIN_EMAIL = 'admin.demo@example.com'
 export interface AuthContext {
   user: User
   role: AppRole
@@ -59,6 +60,12 @@ export async function authenticate(
   ]
   if (!validRoles.includes(role)) {
     throw new Error('This role is not authorized for the operation.')
+  }
+  if (
+    isSuperAdminRole(role) &&
+    userResult.user.email?.trim().toLowerCase() !== AUTHORIZED_SUPER_ADMIN_EMAIL
+  ) {
+    throw new Error('This account is not authorized for Super Admin access.')
   }
   if (roles) {
     const allowed = roles.some((r) => r === role || (r === 'admin' && isAdminRole(role)))

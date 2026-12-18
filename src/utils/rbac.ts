@@ -1,6 +1,8 @@
-import { isAdminRole, isSuperAdminRole, type UserRole } from '../types/waste.ts'
+﻿import { isAdminRole, isSuperAdminRole, type UserRole } from '../types/waste.ts'
 
 export type LoginPortal = 'admin' | 'citizen' | 'worker'
+
+export const SUPER_ADMIN_LOGIN_EMAIL = 'admin.demo@example.com'
 
 export interface PortalCardDescriptor {
   portal: LoginPortal
@@ -19,7 +21,7 @@ export const PORTAL_CARDS: Record<LoginPortal, PortalCardDescriptor> = {
   admin: {
     portal: 'admin',
     label: 'Admin Login',
-    eyebrow: 'ADMIN PORTAL · SUPER & WARD ADMIN',
+    eyebrow: 'ADMIN PORTAL Â· SUPER & WARD ADMIN',
     title: 'Administrator Portal',
     badge: 'Super Admin & Ward Admin',
     description:

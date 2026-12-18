@@ -16,6 +16,11 @@ const LoginPage = lazy(async () => {
   return { default: m.LoginPage }
 })
 
+const SuperAdminLoginPage = lazy(async () => {
+  const m = await import('./pages/public/SuperAdminLoginPage.tsx')
+  return { default: m.SuperAdminLoginPage }
+})
+
 const RegisterPage = lazy(async () => {
   const m = await import('./pages/public/RegisterPage.tsx')
   return { default: m.RegisterPage }
@@ -77,6 +82,7 @@ function App() {
               <Route path="report" element={<QrReportEntryPage />} />
               <Route path="login" element={<LoginPage />} />
               <Route path="login/admin" element={<LoginPage fixedPortal="admin" />} />
+              <Route path="login/super-admin" element={<SuperAdminLoginPage />} />
               <Route path="login/citizen" element={<LoginPage fixedPortal="citizen" />} />
               <Route path="login/worker" element={<LoginPage fixedPortal="worker" />} />
               <Route path="register" element={<RegisterPage />} />
