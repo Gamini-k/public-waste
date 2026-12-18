@@ -17,6 +17,8 @@ import {
   saveAdminSetting,
   setAdminProfileAccess,
   setSuperAdminUserRole,
+  setSuperAdminWardAdminStatus,
+  updateSuperAdminWardAdminDetails,
   updateAdminProfileDetails,
   updateAdminSchedule,
   verifyAdminCitizenWard,
@@ -190,6 +192,21 @@ function UsersModule({
     }
   }
 
+  async function updateWardAdminStatus(
+    profile: AdminProfile,
+    status: 'active' | 'suspended',
+  ) {
+    setBusyId(profile.id)
+    try {
+      await setSuperAdminWardAdminStatus(profile.id, status)
+      onChanged()
+    } catch (error) {
+      window.alert(getFriendlyAuthError(error))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   async function changeRole(
     profile: AdminProfile,
     nextRole: 'citizen' | 'ward_admin' | 'super_admin',
@@ -265,7 +282,21 @@ function UsersModule({
       return
     setBusyId(profile.id)
     try {
-      await updateAdminProfileDetails({ profileId: profile.id, fullName, phone, address })
+      if (profile.role === 'ward_admin') {
+        await updateSuperAdminWardAdminDetails({
+          profileId: profile.id,
+          fullName,
+          phone,
+          address,
+        })
+      } else {
+        await updateAdminProfileDetails({
+          profileId: profile.id,
+          fullName,
+          phone,
+          address,
+        })
+      }
       onChanged()
     } catch (error) {
       window.alert(getFriendlyAuthError(error))
@@ -338,6 +369,45 @@ function UsersModule({
                   onConfirm={() => void updateAccess(row, 'active')}
                 />
               )}
+            </>
+          )}
+          {isSuperAdmin && row.role === 'ward_admin' && (
+            <>
+              <Button
+                disabled={busyId === row.id}
+                onClick={() => void editDetails(row)}
+                size="sm"
+                variant="secondary"
+              >
+                Edit
+              </Button>
+              <ConfirmButton
+                disabled={busyId === row.id}
+                label={row.account_status === 'active' ? 'Deactivate' : 'Reactivate'}
+                onConfirm={() =>
+                  void updateWardAdminStatus(
+                    row,
+                    row.account_status === 'active' ? 'suspended' : 'active',
+                  )
+                }
+              />
+              <Button
+                disabled={busyId === row.id}
+                onClick={() => {
+                  void import('../../../services/authService.ts')
+                    .then(({ sendPasswordResetEmail }) =>
+                      sendPasswordResetEmail(row.email),
+                    )
+                    .then(() =>
+                      window.alert(`Password reset email sent to ${row.email}.`),
+                    )
+                    .catch((error: unknown) => window.alert(getFriendlyAuthError(error)))
+                }}
+                size="sm"
+                variant="secondary"
+              >
+                Send password reset
+              </Button>
             </>
           )}
           {isSuperAdmin && row.role !== 'admin' && (

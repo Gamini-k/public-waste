@@ -342,6 +342,46 @@ export async function setSuperAdminUserRole(
   assertError(error)
 }
 
+export async function setSuperAdminWardAdminStatus(
+  profileId: string,
+  status: 'active' | 'suspended' | 'disabled',
+): Promise<void> {
+  const parsed = z
+    .object({ profileId: uuid, status: accountStatus })
+    .parse({ profileId, status })
+  const { error } = await getSupabaseClient().rpc(
+    'pwm_super_admin_set_ward_admin_status',
+    { target_profile_id: parsed.profileId, target_status: parsed.status },
+  )
+  assertError(error)
+}
+
+export async function updateSuperAdminWardAdminDetails(input: {
+  profileId: string
+  fullName: string
+  phone: string
+  address: string
+}): Promise<void> {
+  const parsed = z
+    .object({
+      profileId: uuid,
+      fullName: z.string().trim().min(2).max(160),
+      phone: z.string().max(32),
+      address: z.string().max(500),
+    })
+    .parse(input)
+  const { error } = await getSupabaseClient().rpc(
+    'pwm_super_admin_update_ward_admin_details',
+    {
+      target_profile_id: parsed.profileId,
+      target_full_name: parsed.fullName,
+      target_phone: parsed.phone,
+      target_address: parsed.address,
+    },
+  )
+  assertError(error)
+}
+
 export async function assignWardAdminToWard(input: {
   profileId: string
   wardId: string

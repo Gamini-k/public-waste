@@ -214,3 +214,16 @@ Because `.env` (live Supabase project URL/key) and a physical Android mobile bro
 | **Phase 8**  | Advanced Interactive Ward-Wise Map System (`WardInteractiveMapWorkspace`, role maps, marker colors, GeoJSON import/export, accuracy circles, `tests/map-system.test.mjs`)     | Completed                                                         |
 | **Phase 9**  | Upgraded Complaint Reporting (`20261217120600` 11 categories + `incident_at` + priority RLS, multi-image preview, tracking stepper, `tests/complaint-reporting.test.mjs`)     | Completed                                                         |
 | **Phase 10** | Complete Complaint Lifecycle (8 statuses, deadlines, timestamps, direct reassignment, reopen, full audit trail, `20261217120700`, `tests/complaint-lifecycle.test.mjs`)       | Code & Unit Tests Complete; Pending Live `.env` Multi-Account E2E |
+
+## Phase 22 — Admin and Worker Account Management Completion
+
+- Audited existing role-specific login routes, server-side staff provisioning, worker management, Ward Admin assignments, role guards, and RLS migrations while preserving Citizen login and registration code.
+- Added password confirmation and show/hide control to the administrator-managed staff creation form.
+- Added `supabase/migrations/20261218100000_ward_admin_account_status.sql` for Super Admin-only Ward Admin profile edits and account deactivation/reactivation, with self-deactivation protection and activity audit entries.
+- Added Super Admin controls to edit Ward Admin contact details, deactivate/reactivate Ward Admin access, and send password reset email.
+- Added Admin/Worker account static checks and Citizen auth/registration regression boundary checks.
+- Verification: lint, TypeScript production build, and automated tests passed. Live Supabase account provisioning, login, migration, RLS, and email delivery remain pending configured project credentials.
+
+| Phase        | Scope                                                                                                       | Status                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Phase 22** | Admin/Worker provisioning UX, Ward Admin lifecycle controls, server authorization, and Citizen preservation | Local implementation and automated checks complete; live Supabase verification pending |

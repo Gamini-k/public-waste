@@ -1,4 +1,4 @@
-import { UserPlus } from 'lucide-react'
+import { Eye, EyeOff, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import {
   createManagedStaffAccount,
@@ -32,6 +32,8 @@ export function CreateStaffAccountCard({
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordVisible, setPasswordVisible] = useState(false)
   const [wardId, setWardId] = useState('')
   const [employeeNumber, setEmployeeNumber] = useState('')
   const [busy, setBusy] = useState(false)
@@ -67,6 +69,7 @@ export function CreateStaffAccountCard({
       setPhone('')
       setAddress('')
       setPassword('')
+      setConfirmPassword('')
       setEmployeeNumber('')
       onCreated()
     } catch (err) {
@@ -91,6 +94,19 @@ export function CreateStaffAccountCard({
           Creates an active Supabase login account server-side with assigned ward role
           permissions. Staff members sign in directly on the Admin or Worker portal.
         </p>
+        <button
+          aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+          className="text-muted hover:text-ink mt-2 inline-flex items-center gap-1 text-xs"
+          onClick={() => setPasswordVisible((visible) => !visible)}
+          type="button"
+        >
+          {passwordVisible ? (
+            <EyeOff aria-hidden="true" size={14} />
+          ) : (
+            <Eye aria-hidden="true" size={14} />
+          )}
+          {passwordVisible ? 'Hide password' : 'Show password'}
+        </button>
       </div>
 
       {error && <FormMessageBanner tone="error">{error}</FormMessageBanner>}
@@ -153,8 +169,16 @@ export function CreateStaffAccountCard({
           maxLength={72}
           onChange={(e) => setPassword(e.currentTarget.value)}
           placeholder="At least 8 characters"
-          type="password"
+          type={passwordVisible ? 'text' : 'password'}
           value={password}
+        />
+        <TextField
+          label="Confirm password"
+          maxLength={72}
+          onChange={(e) => setConfirmPassword(e.currentTarget.value)}
+          placeholder="Enter the initial password again"
+          type={passwordVisible ? 'text' : 'password'}
+          value={confirmPassword}
         />
         <TextField
           label="Phone"
@@ -173,6 +197,12 @@ export function CreateStaffAccountCard({
         />
       </div>
 
+      {confirmPassword && password !== confirmPassword && (
+        <p className="text-danger text-xs" role="alert">
+          Passwords do not match.
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-muted text-xs">
           Requires deployed <code>create-staff-account</code> Edge Function and Supabase{' '}
@@ -185,6 +215,7 @@ export function CreateStaffAccountCard({
             !phone.trim() ||
             !address.trim() ||
             password.length < 8 ||
+            password !== confirmPassword ||
             !wardId ||
             (effectiveRole === 'worker' && !employeeNumber.trim())
           }
