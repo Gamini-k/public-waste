@@ -52,6 +52,7 @@ import {
   loadCitizenReportDraft,
   saveCitizenReportDraft,
 } from '../../../utils/citizenReportDraft.ts'
+import { normalizeAppError } from '../../../utils/errors.ts'
 import {
   ALLOWED_COMPLAINT_IMAGE_TYPES,
   COMPLAINT_PRIORITY_OPTIONS,
@@ -153,6 +154,7 @@ export function CitizenReportForm({
     setValue,
     getValues,
     reset,
+    setFocus,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<ReportValues>({
@@ -530,8 +532,49 @@ export function CitizenReportForm({
       await clearCitizenReportDraft(userId).catch(() => undefined)
       onSubmitted(complaint, imageWarnings)
     } catch (error) {
-      setRequestError(getFriendlyAuthError(error))
+      const detail =
+        typeof error === 'object' && error !== null
+          ? (error as { code?: unknown; message?: unknown })
+          : undefined
+      const code = typeof detail?.code === 'string' ? detail.code : ''
+      const message = typeof detail?.message === 'string' ? detail.message.toLowerCase() : ''
+      if (code === '42501' || message.includes('row-level security')) {
+        setRequestError(
+          'Supabase refused this report for the signed-in account. Sign out and back in, then retry; if it continues, the citizen account needs an active profile.',
+        )
+      } else if (code === '23503') {
+        setRequestError(
+          'The selected category or ward is no longer available. Choose it again and retry.',
+        )
+      } else if (code === '23514' || code === '23502') {
+        setRequestError(
+          'The report details do not meet a database requirement. Check the highlighted fields and try again.',
+        )
+      } else {
+        setRequestError(normalizeAppError(error, 'The report could not be sent. Try again.'))
+      }
     }
+  }, (invalidFields) => {
+    const requiredLabels: Record<string, string> = {
+      title: 'complaint title',
+      categoryId: 'waste category',
+      wardId: 'assigned ward',
+      incidentAt: 'date and time',
+      description: 'description',
+      address: 'incident address',
+      latitude: 'GPS coordinates',
+      images: 'photo format or size',
+    }
+    const missing = Object.keys(invalidFields)
+      .map((field) => requiredLabels[field])
+      .filter((label): label is string => Boolean(label))
+    setRequestError(
+      missing.length
+        ? `Please fix these fields before sending: ${missing.join(', ')}.`
+        : 'Please check the highlighted fields before sending.',
+    )
+    const firstInvalidField = Object.keys(invalidFields)[0] as keyof ReportValues | undefined
+    if (firstInvalidField) setFocus(firstInvalidField)
   })
 
   if (categoryError) {
