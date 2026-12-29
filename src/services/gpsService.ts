@@ -138,30 +138,49 @@ function toDeviceGpsPosition(position: GeolocationPosition): DeviceGpsPosition {
 }
 
 export function getCurrentDevicePosition(): Promise<DeviceGpsPosition> {
-  return new Promise((resolve, reject) => {
-    if (!isGeolocationSupported()) {
-      reject(new Error('Geolocation is not supported in this browser.'))
-      return
-    }
-    if (!isSecureLocationOrigin()) {
-      reject(
-        new Error(
-          'Device GPS requires an HTTPS connection on mobile devices. Use HTTPS or localhost.',
-        ),
-      )
-      return
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => resolve(toDeviceGpsPosition(position)),
-      (error) => reject(mapGeolocationError(error)),
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      },
+  if (!isGeolocationSupported()) {
+    return Promise.reject(new Error('Geolocation is not supported in this browser.'))
+  }
+  if (!isSecureLocationOrigin()) {
+    return Promise.reject(
+      new Error(
+        'Device GPS requires an HTTPS connection on mobile devices. Use HTTPS or localhost.',
+      ),
     )
-  })
+  }
+
+  const requestPosition = (
+    options: PositionOptions,
+  ): Promise<GeolocationPosition> =>
+    new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, options)
+    })
+
+  return requestPosition({ enableHighAccuracy: true, timeout: 12000, maximumAge: 0 })
+    .catch(async (error: GeolocationPositionError) => {
+      // Desktop browsers often cannot obtain a satellite-grade fix. Retry with
+      // the device's available network/coarse location before asking the user
+      // to place the pin manually.
+      if (error.code !== 2 && error.code !== 3) throw mapGeolocationError(error)
+      try {
+        return await requestPosition({
+          enableHighAccuracy: false,
+          timeout: 20000,
+          maximumAge: 60000,
+        })
+      } catch (fallbackError) {
+        if (
+          typeof fallbackError === 'object' &&
+          fallbackError !== null &&
+          'code' in fallbackError &&
+          typeof fallbackError.code === 'number'
+        ) {
+          throw mapGeolocationError(fallbackError as GeolocationPositionError)
+        }
+        throw fallbackError
+      }
+    })
+    .then(toDeviceGpsPosition)
 }
 
 export function startConsentLocationWatch(

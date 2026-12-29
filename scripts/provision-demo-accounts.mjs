@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
+import { execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 
 const DEMO_USERS = [
   { email: 'admin@cleancity.com', full_name: 'CleanCity Super Admin', role: 'super_admin' },
-  { email: 'rahul@gmail.com', full_name: 'Rahul Kumar', role: 'citizen', ward: 1 },
-  { email: 'priya@gmail.com', full_name: 'Priya Shetty', role: 'citizen', ward: 2 },
-  { email: 'arjun@gmail.com', full_name: 'Arjun Gowda', role: 'citizen', ward: 3 },
+  { email: 'rahul@gmail.com', full_name: 'Rahul Kumar', role: 'citizen', ward: 1, phone: '+1 202-555-0101' },
+  { email: 'priya@gmail.com', full_name: 'Priya Shetty', role: 'citizen', ward: 2, phone: '+1 202-555-0102' },
+  { email: 'arjun@gmail.com', full_name: 'Arjun Gowda', role: 'citizen', ward: 3, phone: '+1 202-555-0103' },
   { email: 'ramesh@cleancity.com', full_name: 'Ramesh Kumar', role: 'worker', ward: 1, employee: 'DEMO-WK-001' },
   { email: 'suresh@cleancity.com', full_name: 'Suresh Kumar', role: 'worker', ward: 2, employee: 'DEMO-WK-002' },
 ]
@@ -23,17 +24,31 @@ const DEMO_WARDS = [
 async function ask(question) {
   const terminal = createInterface({ input: stdin, output: stdout })
   try {
-    return (await terminal.question(question)).trim()
+    const value = (await terminal.question(`${question} (or type !clipboard): `)).trim()
+    return value === '!clipboard' ? readClipboard() : value
   } finally {
     terminal.close()
   }
+}
+
+function readClipboard() {
+  if (process.platform !== 'win32') {
+    throw new Error('Clipboard input is only available on Windows; paste or type the value instead.')
+  }
+  const value = execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', 'Get-Clipboard -Raw'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  ).trim()
+  if (!value) throw new Error('Clipboard is empty. Copy the value first, then type !clipboard.')
+  return value
 }
 
 function askSecret(label) {
   if (!stdin.isTTY || typeof stdin.setRawMode !== 'function') {
     throw new Error('Run this script in an interactive terminal to enter secrets safely.')
   }
-  stdout.write(`${label}: `)
+  stdout.write(`${label} (hidden; type !clipboard to read copied value): `)
   stdin.setRawMode(true)
   stdin.resume()
   return new Promise((resolve, reject) => {
@@ -52,7 +67,11 @@ function askSecret(label) {
         }
         if (character === '\r' || character === '\n') {
           cleanup()
-          resolve(value)
+          try {
+            resolve(value === '!clipboard' ? readClipboard() : value)
+          } catch (error) {
+            reject(error)
+          }
           return
         }
         if (character === '\u007f' || character === '\b') value = value.slice(0, -1)
@@ -124,6 +143,7 @@ async function main() {
       email: user.email,
       full_name: user.full_name,
       role: user.role,
+      ...(user.phone ? { phone: user.phone } : {}),
       ...(user.ward ? { ward_id: wards.get(user.ward) } : {}),
     }
     const { error: profileError } = await admin.from('profiles').update(update).eq('id', data.user.id)
