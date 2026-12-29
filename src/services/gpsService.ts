@@ -180,7 +180,15 @@ export function getCurrentDevicePosition(): Promise<DeviceGpsPosition> {
         throw fallbackError
       }
     })
-    .then(toDeviceGpsPosition)
+    .then((position) => {
+      const devicePosition = toDeviceGpsPosition(position)
+      if (devicePosition.accuracyMeters > 100) {
+        throw new Error(
+          `The device only returned an approximate location (±${devicePosition.accuracyMeters} m), so it was not selected. Enable precise location in Windows and your browser, or place the pin on the map.`,
+        )
+      }
+      return devicePosition
+    })
 }
 
 export function startConsentLocationWatch(
