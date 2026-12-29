@@ -160,12 +160,16 @@ export async function getOwnProfile(userId: string): Promise<UserProfile> {
       .select('ward_id')
       .eq('profile_id', parsed.id)
     if (wardError) throw wardError
+    const assignedWardIds = z
+      .array(z.object({ ward_id: z.string().uuid() }))
+      .parse(wardAdminRows ?? [])
+      .map((row) => row.ward_id)
+    if (assignedWardIds.length === 0) {
+      throw new Error('Your Ward Admin account has no assigned ward. Contact a Super Admin.')
+    }
     return {
       ...parsed,
-      assigned_ward_ids: z
-        .array(z.object({ ward_id: z.string().uuid() }))
-        .parse(wardAdminRows ?? [])
-        .map((row) => row.ward_id),
+      assigned_ward_ids: assignedWardIds,
     }
   }
 

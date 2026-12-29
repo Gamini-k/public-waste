@@ -180,6 +180,41 @@ WHERE email = lower('super-admin@example.com');
 
 Route authorization is enforced in the client and backed by PostgreSQL RLS and server role checks. A user must also have an active profile.
 
+### College demo accounts
+
+The Super Admin login email is `admin@cleancity.com`. The database, Edge Function, and frontend allowlists use that same address after applying `supabase/migrations/20261230100000_demo_super_admin_email_allowlist.sql`.
+
+To create the six requested demo Auth accounts and their role profiles, run this server-side terminal script after applying every migration:
+
+```powershell
+node scripts/provision-demo-accounts.mjs
+```
+
+Enter `Qwerty123` at the hidden demo password prompt, along with the Supabase project URL, publishable key, and service-role key. The service-role key and password are not saved to project files. The script refuses to overwrite any of the six existing Auth accounts, creates or reuses the six named wards, creates citizen/worker profiles, creates worker records, and verifies password login and active role for each account. If an Auth account already exists, inspect it manually instead of re-running the script with changed credentials. This script does not seed complaints, evidence photographs, feedback, or status history; those records still need to be created and workflow-tested in the application.
+
+| Portal | Email | Password |
+| --- | --- | --- |
+| Super Admin | `admin@cleancity.com` | `Qwerty123` |
+| Citizen | `rahul@gmail.com` | `Qwerty123` |
+| Citizen | `priya@gmail.com` | `Qwerty123` |
+| Citizen | `arjun@gmail.com` | `Qwerty123` |
+| Worker | `ramesh@cleancity.com` | `Qwerty123` |
+| Worker | `suresh@cleancity.com` | `Qwerty123` |
+
+These are the requested credentials; they are not confirmed working until the provisioning script completes successfully against your Supabase project. Use `/login/super-admin`, `/login/citizen`, and `/login/worker` for the corresponding portals.
+
+### Updating the existing Super Admin credentials
+
+The authorized Super Admin email is allowlisted in the browser app, Edge Functions, and database RLS. The current demo email is `admin@cleancity.com`; the allowlist migration must be applied and Edge Functions/frontend redeployed together.
+
+From an interactive terminal in the project directory, run:
+
+```powershell
+node scripts/update-super-admin-credentials.mjs
+```
+
+The script updates the existing account only, rejects an inactive or incorrectly-role-assigned profile and duplicate destination email, preserves the existing role, and verifies a password sign-in. It prompts for the project URL and publishable key, then accepts the service-role key and new password as hidden terminal input. Neither secret is saved in project files. If Supabase requires email confirmation, the script waits for confirmation before checking that login works.
+
 ## Storage Configuration
 
 Keep evidence buckets private. The migrations create and protect private bucket policies; verify the following:

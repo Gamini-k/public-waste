@@ -2,7 +2,7 @@
 
 export type LoginPortal = 'admin' | 'citizen' | 'worker'
 
-export const SUPER_ADMIN_LOGIN_EMAIL = 'admin.demo@example.com'
+export const SUPER_ADMIN_LOGIN_EMAIL = 'admin@cleancity.com'
 
 export interface PortalCardDescriptor {
   portal: LoginPortal

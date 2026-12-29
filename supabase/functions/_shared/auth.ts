@@ -5,7 +5,7 @@
 } from 'npm:@supabase/supabase-js@2.120.0'
 
 export type AppRole = 'citizen' | 'worker' | 'ward_admin' | 'super_admin' | 'admin'
-const AUTHORIZED_SUPER_ADMIN_EMAIL = 'admin.demo@example.com'
+const AUTHORIZED_SUPER_ADMIN_EMAIL = 'admin@cleancity.com'
 export interface AuthContext {
   user: User
   role: AppRole
