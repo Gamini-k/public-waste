@@ -9,7 +9,7 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import type { UserProfile } from '../../../services/authService.ts'
@@ -47,6 +47,11 @@ import type {
   WardRecord,
 } from '../../../types/waste.ts'
 import { detectWardLocally } from '../../../utils/geoWard.ts'
+import {
+  clearCitizenReportDraft,
+  loadCitizenReportDraft,
+  saveCitizenReportDraft,
+} from '../../../utils/citizenReportDraft.ts'
 import {
   ALLOWED_COMPLAINT_IMAGE_TYPES,
   COMPLAINT_PRIORITY_OPTIONS,
@@ -147,6 +152,8 @@ export function CitizenReportForm({
     handleSubmit,
     setValue,
     getValues,
+    reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<ReportValues>({
     resolver: zodResolver(reportSchema),
@@ -163,6 +170,59 @@ export function CitizenReportForm({
       images: [],
     },
   })
+
+  const draftReady = useRef(false)
+  const selectedImagesRef = useRef<File[]>([])
+
+  useEffect(() => {
+    let active = true
+    draftReady.current = false
+    void loadCitizenReportDraft(userId)
+      .then((draft) => {
+        if (!active || !draft) return
+        reset({ ...draft.fields, images: draft.images })
+        selectedImagesRef.current = draft.images
+        setSelectedImages(draft.images)
+        setImageNotice('Your saved report draft was restored on this device.')
+      })
+      .catch(() => {
+        // Draft storage is optional; reports remain usable when it is unavailable.
+      })
+      .finally(() => {
+        if (active) draftReady.current = true
+      })
+    return () => {
+      active = false
+      draftReady.current = false
+    }
+  }, [reset, userId])
+
+  useEffect(() => {
+    let saveTimer: ReturnType<typeof setTimeout> | undefined
+    const subscription = watch((values) => {
+      if (!draftReady.current) return
+      if (saveTimer) clearTimeout(saveTimer)
+      const fields = {
+        title: values.title ?? '',
+        categoryId: values.categoryId ?? '',
+        wardId: values.wardId ?? '',
+        priority: values.priority ?? 'normal',
+        incidentAt: values.incidentAt ?? '',
+        description: values.description ?? '',
+        address: values.address ?? '',
+        latitude: values.latitude ?? null,
+        longitude: values.longitude ?? null,
+      }
+      const images = selectedImagesRef.current
+      saveTimer = setTimeout(() => {
+        void saveCitizenReportDraft(userId, fields, images).catch(() => undefined)
+      }, 250)
+    })
+    return () => {
+      subscription.unsubscribe()
+      if (saveTimer) clearTimeout(saveTimer)
+    }
+  }, [userId, watch])
 
   const selectedLatitude = useWatch({ control, name: 'latitude' })
   const selectedLongitude = useWatch({ control, name: 'longitude' })
@@ -466,6 +526,8 @@ export function CitizenReportForm({
         sourceChannel: linkedBin ? 'qr' : isPwa ? 'pwa' : 'web',
         images: values.images,
       })
+      selectedImagesRef.current = []
+      await clearCitizenReportDraft(userId).catch(() => undefined)
       onSubmitted(complaint, imageWarnings)
     } catch (error) {
       setRequestError(getFriendlyAuthError(error))
@@ -946,8 +1008,9 @@ export function CitizenReportForm({
             className="text-mist file:border-line file:bg-panel-raised file:text-ink file:hover:border-neon/30 w-full text-sm file:mr-3 file:min-h-10 file:rounded-xl file:border file:px-3 file:font-medium file:transition"
             id="complaint-images"
             multiple
-            onChange={(event) => {
-              const incoming = Array.from(event.currentTarget.files ?? [])
+            onChange={async (event) => {
+              const input = event.currentTarget
+              const incoming = Array.from(input.files ?? [])
               const merged = mergeSelectedComplaintImages(
                 selectedImages,
                 incoming,
@@ -959,7 +1022,26 @@ export function CitizenReportForm({
                 shouldValidate: true,
                 shouldDirty: true,
               })
-              event.currentTarget.value = ''
+              selectedImagesRef.current = merged.files
+              if (draftReady.current) {
+                const values = getValues()
+                await saveCitizenReportDraft(
+                  userId,
+                  {
+                    title: values.title,
+                    categoryId: values.categoryId,
+                    wardId: values.wardId,
+                    priority: values.priority,
+                    incidentAt: values.incidentAt,
+                    description: values.description,
+                    address: values.address,
+                    latitude: values.latitude,
+                    longitude: values.longitude,
+                  },
+                  merged.files,
+                ).catch(() => undefined)
+              }
+              input.value = ''
             }}
             type="file"
           />
@@ -994,6 +1076,7 @@ export function CitizenReportForm({
                         (_, imageIndex) => imageIndex !== index,
                       )
                       setSelectedImages(nextImages)
+                      selectedImagesRef.current = nextImages
                       setValue('images', nextImages, {
                         shouldValidate: true,
                         shouldDirty: true,
