@@ -82,12 +82,13 @@ const imageSchema = z
   )
   .refine(
     (file) => ALLOWED_COMPLAINT_IMAGE_TYPES.has(file.type),
-    'Use a JPEG, PNG, WebP, HEIC, or HEIF image.',
+    'Use a JPG, JPEG, PNG, or WebP image.',
   )
 
 const reportSchema = complaintFormFieldsSchema.extend({
   images: z
     .array(imageSchema)
+    .min(1, 'Select at least one garbage photograph before submitting.')
     .max(MAX_EVIDENCE_IMAGES, `Choose up to ${MAX_EVIDENCE_IMAGES} images.`),
 })
 
@@ -494,88 +495,95 @@ export function CitizenReportForm({
     return null
   }, [selectedWardId, wards])
 
-  const onSubmit = handleSubmit(async (values) => {
-    setRequestError(null)
-    if (!profile.phone) {
-      setRequestError(
-        'Add a contact phone number to your profile before submitting a report.',
-      )
-      return
-    }
-
-    try {
-      const isPwa =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(display-mode: standalone)').matches
-      const { complaint, imageWarnings } = await createCitizenComplaint({
-        citizenId: userId,
-        categoryId: values.categoryId,
-        wardId: values.wardId,
-        title: values.title.trim(),
-        description: values.description.trim(),
-        address: values.address.trim(),
-        priority: values.priority,
-        incidentAt: values.incidentAt,
-        latitude: values.latitude,
-        longitude: values.longitude,
-        locationAccuracyM: accuracyMeters,
-        wardMatchMethod,
-        aiSuggestedCategory: aiResult?.suggestedCategory ?? null,
-        aiConfidence: aiResult?.confidence ?? null,
-        aiWasteTags: aiResult?.tags ?? null,
-        duplicateOfComplaintId: duplicateOfId,
-        qrBinId: linkedBin?.id ?? null,
-        sourceChannel: linkedBin ? 'qr' : isPwa ? 'pwa' : 'web',
-        images: values.images,
-      })
-      selectedImagesRef.current = []
-      await clearCitizenReportDraft(userId).catch(() => undefined)
-      onSubmitted(complaint, imageWarnings)
-    } catch (error) {
-      const detail =
-        typeof error === 'object' && error !== null
-          ? (error as { code?: unknown; message?: unknown })
-          : undefined
-      const code = typeof detail?.code === 'string' ? detail.code : ''
-      const message = typeof detail?.message === 'string' ? detail.message.toLowerCase() : ''
-      if (code === '42501' || message.includes('row-level security')) {
+  const onSubmit = handleSubmit(
+    async (values) => {
+      setRequestError(null)
+      if (!profile.phone) {
         setRequestError(
-          'Supabase refused this report for the signed-in account. Sign out and back in, then retry; if it continues, the citizen account needs an active profile.',
+          'Add a contact phone number to your profile before submitting a report.',
         )
-      } else if (code === '23503') {
-        setRequestError(
-          'The selected category or ward is no longer available. Choose it again and retry.',
-        )
-      } else if (code === '23514' || code === '23502') {
-        setRequestError(
-          'The report details do not meet a database requirement. Check the highlighted fields and try again.',
-        )
-      } else {
-        setRequestError(normalizeAppError(error, 'The report could not be sent. Try again.'))
+        return
       }
-    }
-  }, (invalidFields) => {
-    const requiredLabels: Record<string, string> = {
-      title: 'complaint title',
-      categoryId: 'waste category',
-      wardId: 'assigned ward',
-      incidentAt: 'date and time',
-      description: 'description',
-      address: 'incident address',
-      latitude: 'GPS coordinates',
-      images: 'photo format or size',
-    }
-    const missing = Object.keys(invalidFields)
-      .map((field) => requiredLabels[field])
-      .filter((label): label is string => Boolean(label))
-    setRequestError(
-      missing.length
-        ? `Please fix these fields before sending: ${missing.join(', ')}.`
-        : 'Please check the highlighted fields before sending.',
-    )
-    const firstInvalidField = Object.keys(invalidFields)[0] as keyof ReportValues | undefined
-    if (firstInvalidField) setFocus(firstInvalidField)
-  })
+
+      try {
+        const isPwa =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(display-mode: standalone)').matches
+        const { complaint, imageWarnings } = await createCitizenComplaint({
+          citizenId: userId,
+          categoryId: values.categoryId,
+          wardId: values.wardId,
+          title: values.title.trim(),
+          description: values.description.trim(),
+          address: values.address.trim(),
+          priority: values.priority,
+          incidentAt: values.incidentAt,
+          latitude: values.latitude,
+          longitude: values.longitude,
+          locationAccuracyM: accuracyMeters,
+          wardMatchMethod,
+          aiSuggestedCategory: aiResult?.suggestedCategory ?? null,
+          aiConfidence: aiResult?.confidence ?? null,
+          aiWasteTags: aiResult?.tags ?? null,
+          duplicateOfComplaintId: duplicateOfId,
+          qrBinId: linkedBin?.id ?? null,
+          sourceChannel: linkedBin ? 'qr' : isPwa ? 'pwa' : 'web',
+          images: values.images,
+        })
+        selectedImagesRef.current = []
+        await clearCitizenReportDraft(userId).catch(() => undefined)
+        onSubmitted(complaint, imageWarnings)
+      } catch (error) {
+        const detail =
+          typeof error === 'object' && error !== null
+            ? (error as { code?: unknown; message?: unknown })
+            : undefined
+        const code = typeof detail?.code === 'string' ? detail.code : ''
+        const message =
+          typeof detail?.message === 'string' ? detail.message.toLowerCase() : ''
+        if (code === '42501' || message.includes('row-level security')) {
+          setRequestError(
+            'Supabase refused this report for the signed-in account. Sign out and back in, then retry; if it continues, the citizen account needs an active profile.',
+          )
+        } else if (code === '23503') {
+          setRequestError(
+            'The selected category or ward is no longer available. Choose it again and retry.',
+          )
+        } else if (code === '23514' || code === '23502') {
+          setRequestError(
+            'The report details do not meet a database requirement. Check the highlighted fields and try again.',
+          )
+        } else {
+          setRequestError(
+            normalizeAppError(error, 'The report could not be sent. Try again.'),
+          )
+        }
+      }
+    },
+    (invalidFields) => {
+      const requiredLabels: Record<string, string> = {
+        title: 'complaint title',
+        categoryId: 'waste category',
+        wardId: 'assigned ward',
+        incidentAt: 'date and time',
+        description: 'description',
+        address: 'incident address',
+        latitude: 'GPS coordinates',
+        images: 'photo format or size',
+      }
+      const missing = Object.keys(invalidFields)
+        .map((field) => requiredLabels[field])
+        .filter((label): label is string => Boolean(label))
+      setRequestError(
+        missing.length
+          ? `Please fix these fields before sending: ${missing.join(', ')}.`
+          : 'Please check the highlighted fields before sending.',
+      )
+      const firstInvalidField = Object.keys(invalidFields)[0] as
+        keyof ReportValues | undefined
+      if (firstInvalidField) setFocus(firstInvalidField)
+    },
+  )
 
   if (categoryError) {
     return (
@@ -1039,13 +1047,13 @@ export function CitizenReportForm({
             <div>
               <h3 className="text-ink text-sm font-semibold">Add photographs</h3>
               <p className="text-muted mt-1 text-xs leading-5">
-                Optional. Up to {MAX_EVIDENCE_IMAGES} JPEG, PNG, WebP, HEIC, or HEIF
+                Required. Choose up to {MAX_EVIDENCE_IMAGES} JPG, JPEG, PNG, or WebP
                 images; 10 MiB each. Camera photos can also feed AI classification.
               </p>
             </div>
           </div>
           <input
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             aria-describedby={errors.images ? 'complaint-images-error' : undefined}
             aria-invalid={Boolean(errors.images)}
             className="text-mist file:border-line file:bg-panel-raised file:text-ink file:hover:border-neon/30 w-full text-sm file:mr-3 file:min-h-10 file:rounded-xl file:border file:px-3 file:font-medium file:transition"
@@ -1089,8 +1097,8 @@ export function CitizenReportForm({
             type="file"
           />
           <p className="text-muted text-xs">
-            {selectedImages.length} / {MAX_EVIDENCE_IMAGES} photographs attached (stored
-            in private encrypted bucket <code>complaint-images</code>).
+            {selectedImages.length} / {MAX_EVIDENCE_IMAGES} photographs attached. At least
+            one photo is required; uploads are stored privately in Supabase.
           </p>
           {imageNotice && (
             <p className="text-warning text-xs" role="status">

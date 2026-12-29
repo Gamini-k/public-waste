@@ -34,8 +34,6 @@ export const ALLOWED_COMPLAINT_IMAGE_TYPES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
-  'image/heic',
-  'image/heif',
 ])
 
 export const complaintFormFieldsSchema = z
@@ -76,7 +74,7 @@ export function mergeSelectedComplaintImages<T extends FileLike>(
 
   for (const file of incoming) {
     if (!ALLOWED_COMPLAINT_IMAGE_TYPES.has(file.type)) {
-      rejectedReason = 'Only JPEG, PNG, WebP, HEIC, or HEIF images are allowed.'
+      rejectedReason = 'Only JPG, JPEG, PNG, or WebP images are allowed.'
       continue
     }
     if (file.size === 0 || file.size > MAX_COMPLAINT_IMAGE_BYTES) {

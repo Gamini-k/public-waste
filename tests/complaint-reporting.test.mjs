@@ -116,6 +116,24 @@ test('multiple image upload helper merges safely, rejects invalid types/sizes, a
   assert.match(overflow.rejectedReason ?? '', /Maximum 5/)
 })
 
+test('new citizen complaints require a supported photo and save complaint plus path atomically', () => {
+  const form = read('src/components/dashboard/citizen/CitizenReportForm.tsx')
+  const service = read('src/services/citizenService.ts')
+  const migration = read(
+    'supabase/migrations/20261230120000_required_citizen_complaint_photos.sql',
+  )
+
+  assert.match(form, /\.min\(1, 'Select at least one garbage photograph/)
+  assert.match(form, /accept="\.jpg,\.jpeg,\.png,\.webp/)
+  assert.match(service, /storage\s*\.from\(COMPLAINT_IMAGES_BUCKET\)\s*\.upload/)
+  assert.match(service, /pwm_submit_citizen_complaint_with_images/)
+  assert.match(service, /if \(error\)[\s\S]*?\.remove\(uploadedPaths\)/)
+  assert.match(migration, /public\.complaint_images/)
+  assert.match(migration, /object\.bucket_id = 'complaint-images'/)
+  assert.match(migration, /pwm_private\.can_read_evidence\(name\)/)
+  assert.match(migration, /can_delete_unlinked_citizen_evidence/)
+})
+
 test('AI waste classifier maps keywords accurately across Phase 9 categories', () => {
   const cats = [...STANDARD_WASTE_CATEGORIES]
 

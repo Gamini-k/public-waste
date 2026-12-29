@@ -21,13 +21,7 @@ export const COMPLAINT_EVIDENCE_BUCKET = 'pwm-complaint-evidence'
 export const COMPLAINT_IMAGES_BUCKET = 'complaint-images'
 export const MAX_EVIDENCE_IMAGE_BYTES = 10 * 1024 * 1024
 export const MAX_EVIDENCE_IMAGES = 5
-const allowedEvidenceMimeTypes = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/heic',
-  'image/heif',
-])
+const allowedEvidenceMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 export const complaintStatuses = [
   'submitted',
@@ -761,57 +755,32 @@ export async function createCitizenComplaint(input: {
   sourceChannel?: 'web' | 'qr' | 'pwa' | 'mobile'
   images: File[]
 }): Promise<{ complaint: ComplaintRecord; imageWarnings: string[] }> {
+  if (input.images.length < 1) {
+    throw new Error('Attach at least one complaint photograph before submitting.')
+  }
   if (input.images.length > MAX_EVIDENCE_IMAGES) {
     throw new Error(`Choose no more than ${MAX_EVIDENCE_IMAGES} images.`)
   }
   if (
     input.images.some(
       (file) =>
-        file.size > MAX_EVIDENCE_IMAGE_BYTES || !allowedEvidenceMimeTypes.has(file.type),
+        file.size === 0 ||
+        file.size > MAX_EVIDENCE_IMAGE_BYTES ||
+        !allowedEvidenceMimeTypes.has(file.type),
     )
   ) {
-    throw new Error('Choose supported image files no larger than 10 MiB each.')
+    throw new Error('Use a JPG, PNG, or WebP photo no larger than 10 MiB.')
   }
 
   const client = getSupabaseClient()
-  const { data, error } = await client
-    .from('complaints')
-    .insert({
-      citizen_id: input.citizenId,
-      category_id: input.categoryId,
-      ward_id: input.wardId,
-      title: input.title,
-      description: input.description,
-      address: input.address,
-      priority: input.priority ?? 'normal',
-      incident_at: input.incidentAt
-        ? new Date(input.incidentAt).toISOString()
-        : new Date().toISOString(),
-      latitude: input.latitude,
-      longitude: input.longitude,
-      location_accuracy_m: input.locationAccuracyM ?? null,
-      ward_match_method: input.wardMatchMethod ?? 'profile_default',
-      ai_suggested_category: input.aiSuggestedCategory ?? null,
-      ai_confidence: input.aiConfidence ?? null,
-      ai_waste_tags: input.aiWasteTags ?? null,
-      duplicate_of_complaint_id: input.duplicateOfComplaintId ?? null,
-      qr_bin_id: input.qrBinId ?? null,
-      source_channel: input.sourceChannel ?? 'web',
-    })
-    .select(complaintFields)
-    .single()
-
-  assertQuerySucceeded(error)
-  const complaint = complaintSchema.parse(data)
+  const complaintId = crypto.randomUUID()
   const uploadedPaths: string[] = []
-  const imageWarnings: string[] = []
-
   for (const [index, file] of input.images.entries()) {
     const safeFileName = file.name
       .replace(/[^A-Za-z0-9._-]/g, '_')
       .replace(/^\.+/, '')
       .slice(0, 100)
-    const path = `citizens/${input.citizenId}/${complaint.id}/${crypto.randomUUID()}-${safeFileName || `image-${index + 1}`}`
+    const path = `citizens/${input.citizenId}/${complaintId}/${crypto.randomUUID()}-${safeFileName || `image-${index + 1}`}`
     try {
       const { error: uploadError } = await client.storage
         .from(COMPLAINT_IMAGES_BUCKET)
@@ -822,28 +791,95 @@ export async function createCitizenComplaint(input: {
         })
       if (uploadError) throw uploadError
       uploadedPaths.push(path)
-    } catch {
-      imageWarnings.push(`Image ${index + 1} could not be uploaded.`)
-    }
-  }
-
-  if (uploadedPaths.length) {
-    try {
-      const { error: imageInsertError } = await client.from('complaint_images').insert(
-        uploadedPaths.map((storage_path) => ({
-          complaint_id: complaint.id,
-          storage_path,
-        })),
-      )
-      if (imageInsertError) {
-        imageWarnings.push('Uploaded images could not be linked to the complaint.')
+    } catch (error) {
+      if (uploadedPaths.length) {
+        await client.storage
+          .from(COMPLAINT_IMAGES_BUCKET)
+          .remove(uploadedPaths)
+          .catch(() => undefined)
       }
-    } catch {
-      imageWarnings.push('Uploaded images could not be linked to the complaint.')
+      throw friendlyComplaintPhotoError(error, index + 1)
     }
   }
 
-  return { complaint, imageWarnings }
+  const { data, error } = await client.rpc('pwm_submit_citizen_complaint_with_images', {
+    p_complaint_id: complaintId,
+    p_category_id: input.categoryId,
+    p_ward_id: input.wardId,
+    p_title: input.title,
+    p_description: input.description,
+    p_address: input.address,
+    p_priority: input.priority ?? 'normal',
+    p_incident_at: input.incidentAt
+      ? new Date(input.incidentAt).toISOString()
+      : new Date().toISOString(),
+    p_latitude: input.latitude,
+    p_longitude: input.longitude,
+    p_location_accuracy_m: input.locationAccuracyM ?? null,
+    p_ward_match_method: input.wardMatchMethod ?? 'profile_default',
+    p_ai_suggested_category: input.aiSuggestedCategory ?? null,
+    p_ai_confidence: input.aiConfidence ?? null,
+    p_ai_waste_tags: input.aiWasteTags ?? null,
+    p_duplicate_of_complaint_id: input.duplicateOfComplaintId ?? null,
+    p_qr_bin_id: input.qrBinId ?? null,
+    p_source_channel: input.sourceChannel ?? 'web',
+    p_storage_paths: uploadedPaths,
+  })
+
+  if (error) {
+    const { error: cleanupError } = await client.storage
+      .from(COMPLAINT_IMAGES_BUCKET)
+      .remove(uploadedPaths)
+    if (cleanupError) {
+      throw new Error(
+        `${friendlyComplaintPhotoError(error)} Your complaint was not confirmed, and one or more temporary photos could not be removed. Please contact support before retrying.`,
+      )
+    }
+    throw friendlyComplaintPhotoError(error)
+  }
+
+  return { complaint: complaintSchema.parse(data), imageWarnings: [] }
+}
+
+function friendlyComplaintPhotoError(error: unknown, imageNumber?: number): Error {
+  const detail =
+    typeof error === 'object' && error !== null
+      ? (error as { code?: unknown; message?: unknown; statusCode?: unknown })
+      : undefined
+  const code = typeof detail?.code === 'string' ? detail.code.toLowerCase() : ''
+  const message = typeof detail?.message === 'string' ? detail.message.toLowerCase() : ''
+  const imageLabel = imageNumber ? `Photo ${imageNumber}` : 'Photo'
+
+  if (code.includes('bucket') || message.includes('bucket not found')) {
+    return new Error('Photo storage is not configured yet. The report was not submitted.')
+  }
+  if (
+    code === '413' ||
+    code.includes('payload') ||
+    message.includes('too large') ||
+    message.includes('exceeded the maximum')
+  ) {
+    return new Error(`${imageLabel} is too large. Choose an image no larger than 10 MiB.`)
+  }
+  if (
+    code === '42501' ||
+    message.includes('row-level security') ||
+    message.includes('permission denied') ||
+    message.includes('not authorized')
+  ) {
+    return new Error(
+      'Supabase denied access to photo storage for this citizen account. The report was not submitted.',
+    )
+  }
+  if (message.includes('mime') || message.includes('content type')) {
+    return new Error(`${imageLabel} must be a JPG, PNG, or WebP image.`)
+  }
+  if (error instanceof Error && error.message.trim()) {
+    return new Error(`${imageLabel} upload failed: ${error.message}`)
+  }
+  return new Error(
+    `${imageLabel} upload failed. The report was not submitted. Please retry.`,
+  )
 }
 
 export async function getCitizenComplaintDetail(
