@@ -54,9 +54,9 @@ import {
 } from '../../../utils/citizenReportDraft.ts'
 import { normalizeAppError } from '../../../utils/errors.ts'
 import {
-  ALLOWED_COMPLAINT_IMAGE_TYPES,
   COMPLAINT_PRIORITY_OPTIONS,
   complaintFormFieldsSchema,
+  getComplaintImageMimeType,
   mergeSelectedComplaintImages,
 } from '../../../utils/complaintReportingRules.ts'
 import { LocalImagePreviews } from '../../common/LocalImagePreviews.tsx'
@@ -81,7 +81,7 @@ const imageSchema = z
     'Each image must be 10 MiB or smaller.',
   )
   .refine(
-    (file) => ALLOWED_COMPLAINT_IMAGE_TYPES.has(file.type),
+    (file) => Boolean(getComplaintImageMimeType(file)),
     'Use a JPG, JPEG, PNG, or WebP image.',
   )
 
@@ -1074,7 +1074,7 @@ export function CitizenReportForm({
             className="text-mist file:border-line file:bg-panel-raised file:text-ink file:hover:border-neon/30 w-full text-sm file:mr-3 file:min-h-10 file:rounded-xl file:border file:px-3 file:font-medium file:transition"
             id="complaint-images"
             multiple
-            onChange={async (event) => {
+            onChange={(event) => {
               const input = event.currentTarget
               const incoming = Array.from(input.files ?? [])
               const merged = mergeSelectedComplaintImages(
@@ -1091,7 +1091,7 @@ export function CitizenReportForm({
               })
               selectedImagesRef.current = merged.files
               const values = getValues()
-              await saveCitizenReportDraft(
+              void saveCitizenReportDraft(
                 userId,
                 {
                   title: values.title,

@@ -36,6 +36,28 @@ export const ALLOWED_COMPLAINT_IMAGE_TYPES = new Set([
   'image/webp',
 ])
 
+const complaintImageMimeByExtension: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+}
+
+/**
+ * Browsers normally provide a MIME type for selected files, but files picked
+ * from some mobile galleries and synced folders may have an empty or legacy
+ * `image/jpg` type. Use the filename as a safe fallback so those photos can
+ * still be selected and uploaded.
+ */
+export function getComplaintImageMimeType(file: FileLike): string | null {
+  const mime = file.type.toLowerCase()
+  if (ALLOWED_COMPLAINT_IMAGE_TYPES.has(mime)) return mime
+  if (mime === 'image/jpg') return 'image/jpeg'
+  if (mime) return null
+  const extension = file.name.toLowerCase().split('.').pop() ?? ''
+  return complaintImageMimeByExtension[extension] ?? null
+}
+
 export const complaintFormFieldsSchema = z
   .object({
     title: z.string().trim().min(3, 'Enter at least 3 characters.').max(160),
@@ -73,7 +95,7 @@ export function mergeSelectedComplaintImages<T extends FileLike>(
   let rejectedReason: string | null = null
 
   for (const file of incoming) {
-    if (!ALLOWED_COMPLAINT_IMAGE_TYPES.has(file.type)) {
+    if (!getComplaintImageMimeType(file)) {
       rejectedReason = 'Only JPG, JPEG, PNG, or WebP images are allowed.'
       continue
     }

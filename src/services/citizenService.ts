@@ -15,6 +15,7 @@ import {
   MAX_AVATAR_BYTES,
   PROFILE_AVATARS_BUCKET,
 } from '../utils/citizenProfileRules.ts'
+import { getComplaintImageMimeType } from '../utils/complaintReportingRules.ts'
 
 export { MAX_AVATAR_BYTES, PROFILE_AVATARS_BUCKET }
 export const COMPLAINT_EVIDENCE_BUCKET = 'pwm-complaint-evidence'
@@ -767,7 +768,7 @@ export async function createCitizenComplaint(input: {
       (file) =>
         file.size === 0 ||
         file.size > MAX_EVIDENCE_IMAGE_BYTES ||
-        !allowedEvidenceMimeTypes.has(file.type),
+        !allowedEvidenceMimeTypes.has(getComplaintImageMimeType(file) ?? ''),
     )
   ) {
     throw new Error('Use a JPG, PNG, or WebP photo no larger than 10 MiB.')
@@ -787,7 +788,7 @@ export async function createCitizenComplaint(input: {
         .from(COMPLAINT_IMAGES_BUCKET)
         .upload(path, file, {
           cacheControl: '3600',
-          contentType: file.type,
+          contentType: getComplaintImageMimeType(file) ?? 'application/octet-stream',
           upsert: false,
         })
       if (uploadError) throw uploadError
