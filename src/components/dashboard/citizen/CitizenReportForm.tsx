@@ -176,6 +176,7 @@ export function CitizenReportForm({
   })
 
   const draftReady = useRef(false)
+  const draftEdited = useRef(false)
   const selectedImagesRef = useRef<File[]>([])
 
   useEffect(() => {
@@ -183,7 +184,7 @@ export function CitizenReportForm({
     draftReady.current = false
     void loadCitizenReportDraft(userId)
       .then((draft) => {
-        if (!active || !draft) return
+        if (!active || !draft || draftEdited.current) return
         reset({ ...draft.fields, images: draft.images })
         selectedImagesRef.current = draft.images
         setSelectedImages(draft.images)
@@ -203,7 +204,8 @@ export function CitizenReportForm({
 
   useEffect(() => {
     let saveTimer: ReturnType<typeof setTimeout> | undefined
-    const subscription = watch((values) => {
+    const subscription = watch((values, event) => {
+      if (event.type === 'change') draftEdited.current = true
       if (!draftReady.current) return
       if (saveTimer) clearTimeout(saveTimer)
       const fields = {
@@ -1080,6 +1082,7 @@ export function CitizenReportForm({
                 incoming,
                 MAX_EVIDENCE_IMAGES,
               )
+              draftEdited.current = true
               setImageNotice(merged.rejectedReason)
               setSelectedImages(merged.files)
               setValue('images', merged.files, {
@@ -1087,24 +1090,22 @@ export function CitizenReportForm({
                 shouldDirty: true,
               })
               selectedImagesRef.current = merged.files
-              if (draftReady.current) {
-                const values = getValues()
-                await saveCitizenReportDraft(
-                  userId,
-                  {
-                    title: values.title,
-                    categoryId: values.categoryId,
-                    wardId: values.wardId,
-                    priority: values.priority,
-                    incidentAt: values.incidentAt,
-                    description: values.description,
-                    address: values.address,
-                    latitude: values.latitude,
-                    longitude: values.longitude,
-                  },
-                  merged.files,
-                ).catch(() => undefined)
-              }
+              const values = getValues()
+              await saveCitizenReportDraft(
+                userId,
+                {
+                  title: values.title,
+                  categoryId: values.categoryId,
+                  wardId: values.wardId,
+                  priority: values.priority,
+                  incidentAt: values.incidentAt,
+                  description: values.description,
+                  address: values.address,
+                  latitude: values.latitude,
+                  longitude: values.longitude,
+                },
+                merged.files,
+              ).catch(() => undefined)
               input.value = ''
             }}
             type="file"
