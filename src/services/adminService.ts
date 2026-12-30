@@ -1194,7 +1194,7 @@ export async function saveAdminSchedule(input: {
       wardId: uuid,
       categoryId: uuid,
       date: z.string().date(),
-      time: z.string().min(4),
+      time: z.string().regex(/^\d{2}:\d{2}(?::\d{2})?$/, 'Enter a valid schedule time.'),
       assignedWorkerId: uuid.nullable().optional(),
       vehicleNumber: z.string().max(40).optional(),
       routeNotes: z.string().max(500).optional(),
@@ -1207,6 +1207,32 @@ export async function saveAdminSchedule(input: {
         .enum(['scheduled', 'completed', 'cancelled'])
         .optional()
         .default('scheduled'),
+    })
+    .superRefine((schedule, context) => {
+      if ((schedule.latitude == null) !== (schedule.longitude == null)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['latitude'],
+          message: 'Enter both map coordinates or leave both blank.',
+        })
+      }
+
+      if (schedule.deadline && schedule.date && schedule.time) {
+        const scheduledAt = new Date(`${schedule.date}T${schedule.time}`)
+        const deadlineAt = new Date(schedule.deadline)
+        if (
+          Number.isNaN(scheduledAt.getTime()) ||
+          Number.isNaN(deadlineAt.getTime()) ||
+          deadlineAt <= scheduledAt
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['deadline'],
+            message:
+              'Task deadline must be after the scheduled collection date and time.',
+          })
+        }
+      }
     })
     .parse(input)
   const { error } = await getSupabaseClient().rpc('pwm_admin_upsert_schedule', {

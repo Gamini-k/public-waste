@@ -810,17 +810,24 @@ function CollectionModule({
   const [selectedDate, setSelectedDate] = useState('')
   const [busyRowId, setBusyRowId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const activeWorkersForSelectedWard = useMemo(
     () =>
       (workers ?? []).filter(
-        (w) => w.profile.account_status === 'active' && (!wardId || w.ward_id === wardId),
+        (w) =>
+          w.profile.account_status === 'active' &&
+          w.availability_status === 'available' &&
+          (!wardId || w.ward_id === wardId),
       ),
     [wardId, workers],
   )
 
   async function save() {
     setError(null)
+    setNotice(null)
+    const wasEditing = Boolean(editingScheduleId)
+    const assignsWorker = Boolean(assignedWorkerId)
     try {
       await saveAdminSchedule({
         scheduleId: editingScheduleId ?? undefined,
@@ -849,6 +856,13 @@ function CollectionModule({
       setLongitude('')
       setEditingScheduleId(null)
       setScheduleStatus('scheduled')
+      setNotice(
+        wasEditing
+          ? 'Collection schedule updated successfully.'
+          : assignsWorker
+            ? 'Collection schedule created and assigned to the selected worker.'
+            : 'Collection schedule created successfully.',
+      )
       onChanged()
     } catch (e) {
       setError(getFriendlyWorkflowError(e))
@@ -863,8 +877,10 @@ function CollectionModule({
   }) {
     setBusyRowId(input.scheduleId)
     setError(null)
+    setNotice(null)
     try {
       await updateAdminSchedule(input)
+      setNotice('Schedule updated successfully.')
       onChanged()
     } catch (e) {
       setError(getFriendlyWorkflowError(e))
@@ -1112,7 +1128,16 @@ function CollectionModule({
             value={longitude}
           />
         </div>
-        {error && <p className="text-danger mt-3 text-sm">{error}</p>}
+        {error && (
+          <p className="text-danger mt-3 text-sm" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="text-neon mt-3 text-sm" role="status">
+            {notice}
+          </p>
+        )}
         <Button
           className="mt-4"
           disabled={!wardId || !categoryId || !date}

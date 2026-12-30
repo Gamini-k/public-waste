@@ -22,6 +22,13 @@ test('Phase 15 persists mapped schedule metadata and prevents worker slot confli
 
 test('collection schedule errors explain worker time conflicts and missing Supabase RPCs', () => {
   assert.match(
+    getFriendlyWorkflowError({
+      code: '23505',
+      message: 'duplicate key violates collection_schedules_slot_unique',
+    }),
+    /already exists for this ward and category/,
+  )
+  assert.match(
     getFriendlyWorkflowError({ code: '23P01', message: 'worker schedule conflict' }),
     /already has a collection scheduled at that date and time/,
   )
@@ -40,4 +47,14 @@ test('Phase 15 clients expose calendar, daily, public, worker, and navigation vi
   }
   assert.match(citizen, /View mapped location/)
   assert.match(worker, /Navigate to collection area/)
+  assert.match(admin, /w\.availability_status === 'available'/)
+  assert.match(admin, /Collection schedule created and assigned to the selected worker\./)
+  const service = read('src/services/adminService.ts')
+  assert.match(service, /target_worker_id: parsed\.assignedWorkerId \?\? null/)
+  assert.match(
+    service,
+    /target_collection_area: parsed\.collectionArea\?\.trim\(\) \|\| null/,
+  )
+  assert.match(service, /target_latitude: parsed\.latitude \?\? null/)
+  assert.match(service, /target_longitude: parsed\.longitude \?\? null/)
 })

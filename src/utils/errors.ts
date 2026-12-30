@@ -76,6 +76,15 @@ export function getFriendlyWorkflowError(error: unknown): string {
   if (code === '23505' && message.includes('profile already has a worker record')) {
     return 'This account already has a worker record. Refresh the worker list.'
   }
+  if (
+    code === '23505' &&
+    (message.includes('collection_schedules_slot_unique') ||
+      message.includes(
+        'collection_schedules_ward_id_category_id_scheduled_date_scheduled_time',
+      ))
+  ) {
+    return 'A schedule already exists for this ward and category at that date and time. Choose another time or date.'
+  }
   if (code === '23505') {
     return 'An active assignment or collection record already exists. Refresh before retrying.'
   }
