@@ -5,12 +5,48 @@ interface FunctionEnvelope<T> {
   data?: T
 }
 
+interface FunctionErrorEnvelope {
+  ok?: boolean
+  data?: {
+    code?: unknown
+    message?: unknown
+  }
+}
+
+async function throwFunctionError(error: unknown): Promise<never> {
+  const context =
+    typeof error === 'object' && error !== null
+      ? (error as { context?: unknown }).context
+      : undefined
+
+  if (context instanceof Response) {
+    let payload: FunctionErrorEnvelope | undefined
+    try {
+      payload = (await context.clone().json()) as FunctionErrorEnvelope
+    } catch {
+      // Keep the original Supabase error when the response is not JSON.
+    }
+    if (payload) {
+      const code = typeof payload.data?.code === 'string' ? payload.data.code : undefined
+      const message =
+        typeof payload.data?.message === 'string' ? payload.data.message : undefined
+      if (message) {
+        const parsedError = new Error(message)
+        if (code) Object.assign(parsedError, { code })
+        throw parsedError
+      }
+    }
+  }
+
+  throw error
+}
+
 export async function invokeBackendFunction<T>(
   name: string,
   body: Record<string, unknown>,
 ): Promise<T> {
   const { data, error } = await getSupabaseClient().functions.invoke(name, { body })
-  if (error) throw error
+  if (error) await throwFunctionError(error)
   const envelope = data as FunctionEnvelope<T>
   if (!envelope?.ok) {
     throw new Error('The backend operation was rejected.')

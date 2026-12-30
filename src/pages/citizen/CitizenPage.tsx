@@ -111,7 +111,7 @@ export function CitizenPage() {
   const { session, profile, refreshProfile } = useAuth()
   const { t } = useLanguage()
   const reduceMotion = useReducedMotion()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const userId = session?.user.id
 
   const initialTab = searchParams.get('tab')
@@ -208,19 +208,24 @@ export function CitizenPage() {
 
   const selectSection = useCallback((nextSection: CitizenSection) => {
     setSection(nextSection)
+    const nextParams = new URLSearchParams()
+    if (nextSection === 'report') nextParams.set('tab', 'report')
+    setSearchParams(nextParams, { replace: true })
     setMobileMenuOpen(false)
     setProfileMenuOpen(false)
-  }, [])
+  }, [setSearchParams])
 
   const openComplaint = useCallback((complaintId: string) => {
     setSelectedComplaintId(complaintId)
     setSection('details')
-  }, [])
+    setSearchParams(new URLSearchParams(), { replace: true })
+  }, [setSearchParams])
 
   const handleComplaintSubmitted = useCallback(
     (complaint: ComplaintRecord, imageWarnings: string[]) => {
       setSelectedComplaintId(complaint.id)
       setSection('details')
+      setSearchParams(new URLSearchParams(), { replace: true })
       setUnreadOverride(null)
       setSummaryRevision((revision) => revision + 1)
       setToast(
@@ -237,7 +242,7 @@ export function CitizenPage() {
             },
       )
     },
-    [],
+    [setSearchParams],
   )
 
   const handleProfileSaved = useCallback(() => {
