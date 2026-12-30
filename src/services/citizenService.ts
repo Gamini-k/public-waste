@@ -793,7 +793,7 @@ export async function createCitizenComplaint(input: {
     const path = `citizens/${input.citizenId}/${complaintId}/${crypto.randomUUID()}-${safeFileName || `image-${index + 1}`}`
     try {
       const { error: uploadError } = await client.storage
-        .from(COMPLAINT_IMAGES_BUCKET)
+        .from(COMPLAINT_EVIDENCE_BUCKET)
         .upload(path, file, {
           cacheControl: '3600',
           contentType: getComplaintEvidenceMimeType(file) ?? 'application/octet-stream',
@@ -804,7 +804,7 @@ export async function createCitizenComplaint(input: {
     } catch (error) {
       if (uploadedPaths.length) {
         await client.storage
-          .from(COMPLAINT_IMAGES_BUCKET)
+          .from(COMPLAINT_EVIDENCE_BUCKET)
           .remove(uploadedPaths)
           .catch(() => undefined)
       }
