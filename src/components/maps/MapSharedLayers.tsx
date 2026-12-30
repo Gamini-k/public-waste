@@ -15,10 +15,12 @@ import { extractLeafletPolygons } from '../../utils/geoWard.ts'
 
 export function Viewport({
   center,
+  zoom,
   fitPoints,
   focusTrigger,
 }: {
   center: LatLngExpression
+  zoom: number
   fitPoints?: Array<[number, number]>
   focusTrigger?: number
 }) {
@@ -30,9 +32,9 @@ export function Viewport({
     } else if (fitPoints && fitPoints.length === 1) {
       map.setView(fitPoints[0]!, 15)
     } else {
-      map.setView(center)
+      map.setView(center, zoom)
     }
-  }, [center, fitPoints, focusTrigger, map])
+  }, [center, fitPoints, focusTrigger, map, zoom])
   return null
 }
 
@@ -106,7 +108,12 @@ export function MapFrame({
         zoomControl={false}
       >
         <TileLayer attribution={osmAttribution} url={osmTileUrl} />
-        <Viewport center={center} fitPoints={fitPoints} focusTrigger={focusTrigger} />
+        <Viewport
+          center={center}
+          fitPoints={fitPoints}
+          focusTrigger={focusTrigger}
+          zoom={zoom}
+        />
         <MapZoomOverlay fitPoints={fitPoints} />
         {children}
       </MapContainer>

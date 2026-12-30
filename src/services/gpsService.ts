@@ -137,6 +137,51 @@ function toDeviceGpsPosition(position: GeolocationPosition): DeviceGpsPosition {
   }
 }
 
+const preciseGpsTargetMeters = 100
+const maximumReportGpsAccuracyMeters = 1000
+const preciseGpsWaitMs = 15000
+
+function waitForBestDevicePosition(
+  initial: GeolocationPosition,
+): Promise<GeolocationPosition> {
+  if (initial.coords.accuracy <= preciseGpsTargetMeters) {
+    return Promise.resolve(initial)
+  }
+
+  return new Promise((resolve) => {
+    let best = initial
+    let watchId: number | null = null
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    let finished = false
+
+    const finish = () => {
+      if (finished) return
+      finished = true
+      if (timeoutId !== undefined) clearTimeout(timeoutId)
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId)
+        activeWatchIds.delete(watchId)
+      }
+      resolve(best)
+    }
+
+    timeoutId = setTimeout(finish, preciseGpsWaitMs)
+    try {
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          if (position.coords.accuracy < best.coords.accuracy) best = position
+          if (best.coords.accuracy <= preciseGpsTargetMeters) finish()
+        },
+        finish,
+        { enableHighAccuracy: true, timeout: preciseGpsWaitMs, maximumAge: 0 },
+      )
+      activeWatchIds.add(watchId)
+    } catch {
+      finish()
+    }
+  })
+}
+
 export function getCurrentDevicePosition(): Promise<DeviceGpsPosition> {
   if (!isGeolocationSupported()) {
     return Promise.reject(new Error('Geolocation is not supported in this browser.'))
@@ -149,18 +194,14 @@ export function getCurrentDevicePosition(): Promise<DeviceGpsPosition> {
     )
   }
 
-  const requestPosition = (
-    options: PositionOptions,
-  ): Promise<GeolocationPosition> =>
+  const requestPosition = (options: PositionOptions): Promise<GeolocationPosition> =>
     new Promise((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(resolve, reject, options)
     })
 
   return requestPosition({ enableHighAccuracy: true, timeout: 12000, maximumAge: 0 })
     .catch(async (error: GeolocationPositionError) => {
-      // Desktop browsers often cannot obtain a satellite-grade fix. Retry with
-      // the device's available network/coarse location before asking the user
-      // to place the pin manually.
+      // Some desktop location providers cannot obtain an initial high-accuracy fix.
       if (error.code !== 2 && error.code !== 3) throw mapGeolocationError(error)
       try {
         return await requestPosition({
@@ -180,13 +221,19 @@ export function getCurrentDevicePosition(): Promise<DeviceGpsPosition> {
         throw fallbackError
       }
     })
+    .then(waitForBestDevicePosition)
     .then((position) => {
-      // Browser GPS estimates accuracy and cannot promise a satellite-grade fix.
-      // Keep valid device coordinates and expose the measured accuracy in the form.
-      return toDeviceGpsPosition(position)
+      const devicePosition = toDeviceGpsPosition(position)
+      if (devicePosition.accuracyMeters > maximumReportGpsAccuracyMeters) {
+        throw new Error(
+          'The browser could only estimate your location to +/-' +
+            devicePosition.accuracyMeters +
+            ' m. Enable Windows Location and precise location in Edge, then retry, or use a map pin.',
+        )
+      }
+      return devicePosition
     })
 }
-
 export function startConsentLocationWatch(
   onPosition: (position: DeviceGpsPosition) => void,
   onError: (error: Error) => void,

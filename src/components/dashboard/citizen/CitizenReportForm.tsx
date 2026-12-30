@@ -156,6 +156,7 @@ export function CitizenReportForm({
     getValues,
     reset,
     setFocus,
+    trigger,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<ReportValues>({
@@ -393,8 +394,9 @@ export function CitizenReportForm({
     try {
       const pos = await getCurrentDevicePosition()
       setPermissionState('granted')
-      setValue('latitude', pos.latitude, { shouldValidate: true })
-      setValue('longitude', pos.longitude, { shouldValidate: true })
+      setValue('latitude', pos.latitude, { shouldDirty: true })
+      setValue('longitude', pos.longitude, { shouldDirty: true })
+      await trigger(['latitude', 'longitude'])
       setAccuracyMeters(pos.accuracyMeters)
       setCapturedAt(pos.timestamp)
       setLocationMessage(
@@ -935,8 +937,9 @@ export function CitizenReportForm({
             longitude={selectedLongitude}
             onPick={(latitude, longitude) => {
               setLocationError(null)
-              setValue('latitude', latitude, { shouldValidate: true })
-              setValue('longitude', longitude, { shouldValidate: true })
+              setValue('latitude', latitude, { shouldDirty: true })
+              setValue('longitude', longitude, { shouldDirty: true })
+              void trigger(['latitude', 'longitude'])
               setAccuracyMeters(null)
               setCapturedAt(null)
               setLocationMessage(

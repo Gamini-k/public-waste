@@ -128,6 +128,8 @@ test('all role portals wire interactive maps, accuracy circles, zoom controls, a
   assert.match(sharedLayers, /MapZoomOverlay/)
   assert.match(sharedLayers, /Zoom in map/)
   assert.match(sharedLayers, /Zoom out map/)
+  assert.match(sharedLayers, /map\.setView\(center, zoom\)/)
+  assert.match(sharedLayers, /<Viewport[^>]+zoom=\{zoom\}/)
   assert.match(sharedLayers, /onSelectWard/)
 
   const locationMaps = read('src/components/maps/LocationMaps.tsx')
