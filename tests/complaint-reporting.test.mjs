@@ -125,7 +125,7 @@ test('new citizen complaints require a supported photo and save complaint plus p
 
   assert.match(form, /\.min\(1, 'Select at least one garbage photograph/)
   assert.match(form, /accept="\.jpg,\.jpeg,\.png,\.webp/)
-  assert.match(service, /storage\s*\.from\(COMPLAINT_EVIDENCE_BUCKET\)\s*\.upload/)
+  assert.match(service, /storage\s*\.from\(COMPLAINT_IMAGES_BUCKET\)\s*\.upload/)
   assert.match(service, /pwm_submit_citizen_complaint_with_images/)
   assert.match(service, /if \(error\)[\s\S]*?\.remove\(uploadedPaths\)/)
   assert.match(migration, /public\.complaint_images/)
