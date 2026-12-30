@@ -865,9 +865,14 @@ function friendlyComplaintPhotoError(error: unknown, imageNumber?: number): Erro
   const code = typeof detail?.code === 'string' ? detail.code.toLowerCase() : ''
   const message = typeof detail?.message === 'string' ? detail.message.toLowerCase() : ''
   const imageLabel = imageNumber ? `Photo ${imageNumber}` : 'Photo'
+  const supabaseDetail = describeComplaintPhotoError(error)
+  const withDetail = (message: string) =>
+    supabaseDetail ? `${message} Supabase: ${supabaseDetail}` : message
 
   if (code.includes('bucket') || message.includes('bucket not found')) {
-    return new Error('Photo storage is not configured yet. The report was not submitted.')
+    return new Error(
+      withDetail('Photo storage is not configured yet. The report was not submitted.'),
+    )
   }
   if (
     code === '413' ||
@@ -875,7 +880,9 @@ function friendlyComplaintPhotoError(error: unknown, imageNumber?: number): Erro
     message.includes('too large') ||
     message.includes('exceeded the maximum')
   ) {
-    return new Error(`${imageLabel} is too large. Choose an image no larger than 10 MiB.`)
+    return new Error(
+      withDetail(`${imageLabel} is too large. Choose an image no larger than 10 MiB.`),
+    )
   }
   if (
     code === '42501' ||
@@ -884,18 +891,46 @@ function friendlyComplaintPhotoError(error: unknown, imageNumber?: number): Erro
     message.includes('not authorized')
   ) {
     return new Error(
-      'Supabase denied access to photo storage for this citizen account. The report was not submitted.',
+      withDetail(
+        'Supabase denied access to photo storage for this citizen account. The report was not submitted.',
+      ),
     )
   }
   if (message.includes('mime') || message.includes('content type')) {
-    return new Error(`${imageLabel} must be a JPG, PNG, or WebP image.`)
+    return new Error(withDetail(`${imageLabel} must be a JPG, PNG, or WebP image.`))
   }
-  if (error instanceof Error && error.message.trim()) {
-    return new Error(`${imageLabel} upload failed: ${error.message}`)
+  if (supabaseDetail) {
+    return new Error(`${imageLabel} upload failed: ${supabaseDetail}`)
   }
   return new Error(
     `${imageLabel} upload failed. The report was not submitted. Please retry.`,
   )
+}
+
+/** Preserve the actual Supabase response, including non-Error thrown values. */
+function describeComplaintPhotoError(error: unknown): string {
+  if (error instanceof Error && error.message.trim()) return error.message.trim()
+  if (typeof error === 'string' && error.trim()) return error.trim()
+  if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') {
+    return String(error)
+  }
+  if (error && typeof error === 'object') {
+    const detail = error as Record<string, unknown>
+    const parts = ['message', 'details', 'hint', 'code', 'statusCode']
+      .map((key) => detail[key])
+      .filter((value): value is string | number =>
+        (typeof value === 'string' && value.trim().length > 0) || typeof value === 'number',
+      )
+      .map(String)
+    if (parts.length) return parts.join(' — ')
+    try {
+      const serialized = JSON.stringify(error)
+      if (serialized && serialized !== '{}') return serialized
+    } catch {
+      // Fall through to the safe generic message below.
+    }
+  }
+  return ''
 }
 
 export async function getCitizenComplaintDetail(

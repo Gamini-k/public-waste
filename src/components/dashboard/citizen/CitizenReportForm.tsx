@@ -1097,7 +1097,8 @@ export function CitizenReportForm({
               <h3 className="text-ink text-sm font-semibold">Upload from laptop</h3>
               <p className="text-muted mt-1 text-xs leading-5">
                 Required. Choose up to {MAX_EVIDENCE_IMAGES} images or documents; 10 MiB
-                each. Select files saved on your laptop.
+                each. Use JPG, PNG, or WebP photos (HEIC/HEIF is not supported). Select
+                files saved on your laptop.
               </p>
             </div>
           </div>
@@ -1125,7 +1126,7 @@ export function CitizenReportForm({
               Choose files from laptop
             </Button>
             <input
-              accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.jfif,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              accept=".jpg,.jpeg,.png,.webp,.jfif,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
               aria-describedby={errors.images ? 'complaint-images-error' : undefined}
               aria-invalid={Boolean(errors.images)}
               className="sr-only"
