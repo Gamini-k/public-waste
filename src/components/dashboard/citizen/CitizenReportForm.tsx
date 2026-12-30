@@ -136,6 +136,7 @@ export function CitizenReportForm({
   const secureLocationOrigin = isSecureLocationOrigin()
 
   const [selectedImages, setSelectedImages] = useState<File[]>([])
+  const evidenceInputRef = useRef<HTMLInputElement>(null)
   const [imageNotice, setImageNotice] = useState<string | null>(null)
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const [linkedBin, setLinkedBin] = useState<SmartBinRecord | null>(null)
@@ -1110,25 +1111,33 @@ export function CitizenReportForm({
           >
             Or drag photos here from a laptop folder.
           </div>
-          <input
-            accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.jfif,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-            aria-describedby={errors.images ? 'complaint-images-error' : undefined}
-            aria-invalid={Boolean(errors.images)}
-            className="border-line bg-panel-raised text-ink block min-h-11 w-full cursor-pointer rounded-xl border px-3 py-2 text-sm"
-            id="complaint-images"
-            multiple
-            onClick={(event) => {
-              // Clear only when opening a new picker. Clearing immediately in
-              // onChange can make some Windows/Edge file dialogs report the
-              // selection as cancelled before React finishes processing it.
-              event.currentTarget.value = ''
-            }}
-            onChange={(event) => {
-              const input = event.currentTarget
-              addEvidenceFiles(Array.from(input.files ?? []))
-            }}
-            type="file"
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              onClick={() => {
+                if (evidenceInputRef.current) {
+                  evidenceInputRef.current.value = ''
+                  evidenceInputRef.current.click()
+                }
+              }}
+              type="button"
+              variant="secondary"
+            >
+              Choose files from laptop
+            </Button>
+            <input
+              accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.jfif,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              aria-describedby={errors.images ? 'complaint-images-error' : undefined}
+              aria-invalid={Boolean(errors.images)}
+              className="sr-only"
+              id="complaint-images"
+              multiple
+              onChange={(event) => {
+                addEvidenceFiles(Array.from(event.currentTarget.files ?? []))
+              }}
+              ref={evidenceInputRef}
+              type="file"
+            />
+          </div>
           <p className="text-muted text-xs">
             {selectedImages.length} / {MAX_EVIDENCE_IMAGES} files attached. At least one
             file is required; uploads are stored privately in Supabase.
