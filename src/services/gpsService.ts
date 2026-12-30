@@ -181,13 +181,9 @@ export function getCurrentDevicePosition(): Promise<DeviceGpsPosition> {
       }
     })
     .then((position) => {
-      const devicePosition = toDeviceGpsPosition(position)
-      if (devicePosition.accuracyMeters > 100) {
-        throw new Error(
-          `The device only returned an approximate location (±${devicePosition.accuracyMeters} m), so it was not selected. Enable precise location in Windows and your browser, or place the pin on the map.`,
-        )
-      }
-      return devicePosition
+      // Browser GPS estimates accuracy and cannot promise a satellite-grade fix.
+      // Keep valid device coordinates and expose the measured accuracy in the form.
+      return toDeviceGpsPosition(position)
     })
 }
 

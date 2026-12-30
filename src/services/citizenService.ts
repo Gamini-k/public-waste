@@ -838,7 +838,13 @@ export async function createCitizenComplaint(input: {
     throw friendlyComplaintPhotoError(error)
   }
 
-  return { complaint: complaintSchema.parse(data), imageWarnings: [] }
+  const complaintData = Array.isArray(data) ? data[0] : data
+  if (!complaintData) {
+    throw new Error(
+      'The photos uploaded, but Supabase did not return the saved complaint. Refresh the dashboard before retrying.',
+    )
+  }
+  return { complaint: complaintSchema.parse(complaintData), imageWarnings: [] }
 }
 
 function friendlyComplaintPhotoError(error: unknown, imageNumber?: number): Error {

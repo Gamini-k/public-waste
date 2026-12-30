@@ -127,6 +127,7 @@ test('Citizen, Worker, Admin GPS UI and logout cleanup follow real-GPS & zero-fa
   assert.match(gpsService, /navigator\.geolocation\.watchPosition/)
   assert.match(gpsService, /navigator\.geolocation\.clearWatch/)
   assert.match(gpsService, /enableHighAccuracy:\s*true/)
+  assert.doesNotMatch(gpsService, /accuracyMeters > 100\)\s*\{[\s\S]{0,240}?throw new Error/)
   assert.match(gpsService, /stopActiveWorkerLocationTracking/)
 
   const citizenForm = read('src/components/dashboard/citizen/CitizenReportForm.tsx')
@@ -134,6 +135,8 @@ test('Citizen, Worker, Admin GPS UI and logout cleanup follow real-GPS & zero-fa
   assert.match(citizenForm, /Refresh Location/)
   assert.match(citizenForm, /Reverse Geocode Address/)
   assert.match(citizenForm, /LocationPickerMap/)
+  assert.match(citizenForm, /Current location captured with approximate accuracy/)
+  assert.match(citizenForm, /profile\.home_latitude/)
   assert.match(citizenForm, /locationAccuracyM/)
 
   const citizenDetail = read(

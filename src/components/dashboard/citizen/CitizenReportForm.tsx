@@ -398,7 +398,9 @@ export function CitizenReportForm({
       setAccuracyMeters(pos.accuracyMeters)
       setCapturedAt(pos.timestamp)
       setLocationMessage(
-        `GPS captured: ${pos.latitude.toFixed(6)}, ${pos.longitude.toFixed(6)} (±${pos.accuracyMeters} m)`,
+        pos.accuracyMeters > 100
+          ? `Current location captured with approximate accuracy (+/-${pos.accuracyMeters} m). Move outdoors for a stronger GPS fix or tap the map to adjust the incident pin.`
+          : `GPS captured: ${pos.latitude.toFixed(6)}, ${pos.longitude.toFixed(6)} (+/-${pos.accuracyMeters} m)`,
       )
       await resolveCoordinatesMetadata(pos.latitude, pos.longitude, true)
     } catch (error) {
@@ -492,8 +494,16 @@ export function CitizenReportForm({
     if (activeWard && activeWard.center_lat !== null && activeWard.center_lng !== null) {
       return [activeWard.center_lat, activeWard.center_lng]
     }
+    if (
+      profile.home_latitude != null &&
+      profile.home_longitude != null &&
+      Number.isFinite(profile.home_latitude) &&
+      Number.isFinite(profile.home_longitude)
+    ) {
+      return [profile.home_latitude, profile.home_longitude]
+    }
     return null
-  }, [selectedWardId, wards])
+  }, [profile.home_latitude, profile.home_longitude, selectedWardId, wards])
 
   const onSubmit = handleSubmit(
     async (values) => {
