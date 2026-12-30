@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { getFriendlyAuthError } from '../src/utils/errors.ts'
+import { getFriendlyAuthError, getFriendlyWorkflowError } from '../src/utils/errors.ts'
 import {
   avatarFileSchema,
   canAccessCitizenPrivateRecord,
@@ -61,6 +61,16 @@ test('citizen registration validation handles valid inputs, duplicate email, and
 
   const badType = new File(['abc'], 'script.svg', { type: 'image/svg+xml' })
   assert.equal(avatarFileSchema.safeParse(badType).success, false)
+})
+
+test('complaint detail errors show database causes and optional record failures stay isolated', () => {
+  assert.match(
+    getFriendlyWorkflowError({ code: '42703', message: 'missing column' }),
+    /database schema is missing a field or table/,
+  )
+  const citizenService = read('src/services/citizenService.ts')
+  assert.match(citizenService, /Collection evidence could not be loaded/)
+  assert.match(citizenService, /detailWarnings/)
 })
 
 test('citizen login, password update, and profile update schemas enforce portal and input constraints', () => {

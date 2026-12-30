@@ -130,6 +130,7 @@ export interface ComplaintDetail {
   >
   feedback: FeedbackRecord | null
   evidenceWarnings: number
+  detailWarnings: string[]
 }
 
 export interface StatusHistoryRecord {
@@ -943,21 +944,22 @@ export async function getCitizenComplaintDetail(
       .maybeSingle(),
   ])
 
-  for (const result of [
-    historyResult,
-    imagesResult,
-    feedbackResult,
-    recordsResult,
-    categoryResult,
-    wardResult,
-  ]) {
-    assertQuerySucceeded(result.error)
-  }
+  const detailWarnings = [
+    historyResult.error ? 'Complaint status history could not be loaded.' : null,
+    imagesResult.error ? 'Complaint photographs could not be loaded.' : null,
+    feedbackResult.error ? 'Citizen feedback could not be loaded.' : null,
+    recordsResult.error ? 'Collection evidence could not be loaded.' : null,
+    categoryResult.error || wardResult.error
+      ? 'Category or ward details could not be loaded.'
+      : null,
+  ].filter((warning): warning is string => warning !== null)
 
-  const timeline = z.array(historySchema).parse(historyResult.data)
-  const complaintImages = z.array(complaintImageSchema).parse(imagesResult.data)
+  const timeline = z.array(historySchema).parse(historyResult.data ?? [])
+  const complaintImages = z.array(complaintImageSchema).parse(imagesResult.data ?? [])
   const feedback = feedbackResult.data ? feedbackSchema.parse(feedbackResult.data) : null
-  const collectionRecords = z.array(collectionRecordSchema).parse(recordsResult.data)
+  const collectionRecords = z
+    .array(collectionRecordSchema)
+    .parse(recordsResult.data ?? [])
   const category = categoryResult.data
     ? categorySchema.pick({ id: true, name: true }).parse(categoryResult.data)
     : null
@@ -1014,6 +1016,7 @@ export async function getCitizenComplaintDetail(
     })),
     feedback,
     evidenceWarnings: imageWarnings,
+    detailWarnings,
   }
 }
 

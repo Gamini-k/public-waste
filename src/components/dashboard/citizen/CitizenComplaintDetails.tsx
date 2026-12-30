@@ -6,10 +6,7 @@ import {
   reopenCitizenComplaint,
   type ComplaintDetail,
 } from '../../../services/citizenService.ts'
-import {
-  getFriendlyAuthError,
-  getFriendlyWorkflowError,
-} from '../../../services/authErrors.ts'
+import { getFriendlyWorkflowError } from '../../../services/authErrors.ts'
 import { buildComplaintTrackingSteps } from '../../../utils/complaintReportingRules.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Card } from '../../ui/Card.tsx'
@@ -91,7 +88,7 @@ export function CitizenComplaintDetails({
           setLoadState({
             key: requestKey,
             detail: null,
-            error: getFriendlyAuthError(error),
+            error: getFriendlyWorkflowError(error),
           })
         }
       })
@@ -183,6 +180,15 @@ function ComplaintDetailContent({
       </Button>
 
       <Card>
+        {detail.detailWarnings.length > 0 && (
+          <div
+            className="border-warning/25 bg-warning/10 text-warning mb-4 rounded-xl border p-3 text-sm"
+            role="status"
+          >
+            Some complaint details are temporarily unavailable:{' '}
+            {detail.detailWarnings.join(' ')}
+          </div>
+        )}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-neon text-xs font-semibold tracking-wide">

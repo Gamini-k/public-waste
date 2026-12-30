@@ -33,7 +33,10 @@ test('collection schedule errors explain worker time conflicts and missing Supab
     /already has a collection scheduled at that date and time/,
   )
   assert.match(
-    getFriendlyWorkflowError({ code: 'PGRST202', message: 'function not found' }),
+    getFriendlyWorkflowError({
+      code: 'PGRST202',
+      message: 'pwm_admin_upsert_schedule function not found',
+    }),
     /missing the current schedule save function/,
   )
 })

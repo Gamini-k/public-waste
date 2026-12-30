@@ -92,7 +92,13 @@ export function getFriendlyWorkflowError(error: unknown): string {
     return 'This worker already has a collection scheduled at that date and time. Choose another time or worker.'
   }
   if (code === 'PGRST202' || code === 'PGRST203') {
-    return 'Supabase is missing the current schedule save function. Apply the latest collection-scheduling migration, then reload the dashboard.'
+    if (message.includes('pwm_admin_upsert_schedule')) {
+      return 'Supabase is missing the current schedule save function. Apply the latest collection-scheduling migration, then reload the dashboard.'
+    }
+    return 'Supabase is missing a required database function. Apply the latest project migrations, then reload the dashboard.'
+  }
+  if (code === 'PGRST204' || code === '42703' || code === '42P01') {
+    return 'The Supabase database schema is missing a field or table required by this page. Apply the latest project migrations.'
   }
   if (code === '23503') {
     return 'The required private evidence is missing. Upload the evidence and retry.'
