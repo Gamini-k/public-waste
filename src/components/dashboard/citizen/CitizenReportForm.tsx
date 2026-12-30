@@ -1112,19 +1112,8 @@ export function CitizenReportForm({
           >
             Or drag photos here from a laptop folder.
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              onClick={() => {
-                if (evidenceInputRef.current) {
-                  evidenceInputRef.current.value = ''
-                  evidenceInputRef.current.click()
-                }
-              }}
-              type="button"
-              variant="secondary"
-            >
-              Choose files from laptop
-            </Button>
+          <label className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-4 py-2.5 text-sm transition">
+            <span>Choose files from laptop</span>
             <input
               accept=".jpg,.jpeg,.png,.webp,.jfif,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
               aria-describedby={errors.images ? 'complaint-images-error' : undefined}
@@ -1133,12 +1122,15 @@ export function CitizenReportForm({
               id="complaint-images"
               multiple
               onChange={(event) => {
-                addEvidenceFiles(Array.from(event.currentTarget.files ?? []))
+                const files = Array.from(event.currentTarget.files ?? [])
+                addEvidenceFiles(files)
+                // Clear after reading so selecting the same file again still fires change.
+                event.currentTarget.value = ''
               }}
               ref={evidenceInputRef}
               type="file"
             />
-          </div>
+          </label>
           <p className="text-muted text-xs">
             {selectedImages.length} / {MAX_EVIDENCE_IMAGES} files attached. At least one
             file is required; uploads are stored privately in Supabase.
