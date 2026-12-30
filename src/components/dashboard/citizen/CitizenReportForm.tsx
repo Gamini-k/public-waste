@@ -1061,10 +1061,10 @@ export function CitizenReportForm({
               <Paperclip aria-hidden="true" size={17} />
             </span>
             <div>
-              <h3 className="text-ink text-sm font-semibold">Add photographs</h3>
+              <h3 className="text-ink text-sm font-semibold">Upload from laptop</h3>
               <p className="text-muted mt-1 text-xs leading-5">
                 Required. Choose up to {MAX_EVIDENCE_IMAGES} images or documents; 10 MiB
-                each. Camera photos can also feed AI classification.
+                each. Select files saved on your laptop.
               </p>
             </div>
           </div>
@@ -1072,10 +1072,10 @@ export function CitizenReportForm({
             className="border-line bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 w-fit cursor-pointer items-center rounded-xl border px-4 text-sm font-semibold transition"
             htmlFor="complaint-images"
           >
-            Choose files
+            Choose files from laptop
           </label>
           <input
-            accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
             aria-describedby={errors.images ? 'complaint-images-error' : undefined}
             aria-invalid={Boolean(errors.images)}
             className="sr-only"
