@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { getFriendlyWorkflowError } from '../src/utils/errors.ts'
 
 const root = process.cwd()
 const read = (file) => readFileSync(join(root, file), 'utf8')
@@ -17,6 +18,17 @@ test('Phase 15 persists mapped schedule metadata and prevents worker slot confli
   assert.match(migration, /assigned_worker_id = NEW\.assigned_worker_id/)
   assert.match(migration, /23P01/)
   assert.match(migration, /pwm_admin_upsert_schedule\(/)
+})
+
+test('collection schedule errors explain worker time conflicts and missing Supabase RPCs', () => {
+  assert.match(
+    getFriendlyWorkflowError({ code: '23P01', message: 'worker schedule conflict' }),
+    /already has a collection scheduled at that date and time/,
+  )
+  assert.match(
+    getFriendlyWorkflowError({ code: 'PGRST202', message: 'function not found' }),
+    /missing the current schedule save function/,
+  )
 })
 
 test('Phase 15 clients expose calendar, daily, public, worker, and navigation views', () => {

@@ -79,6 +79,12 @@ export function getFriendlyWorkflowError(error: unknown): string {
   if (code === '23505') {
     return 'An active assignment or collection record already exists. Refresh before retrying.'
   }
+  if (code === '23P01') {
+    return 'This worker already has a collection scheduled at that date and time. Choose another time or worker.'
+  }
+  if (code === 'PGRST202' || code === 'PGRST203') {
+    return 'Supabase is missing the current schedule save function. Apply the latest collection-scheduling migration, then reload the dashboard.'
+  }
   if (code === '23503') {
     return 'The required private evidence is missing. Upload the evidence and retry.'
   }

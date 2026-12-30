@@ -31,7 +31,10 @@ import {
   type WardAdminAssignment,
   type WardCleanlinessRank,
 } from '../../../services/adminService.ts'
-import { getFriendlyAuthError } from '../../../services/authErrors.ts'
+import {
+  getFriendlyAuthError,
+  getFriendlyWorkflowError,
+} from '../../../services/authErrors.ts'
 import { isSuperAdminRole } from '../../../types/waste.ts'
 import { ConfirmModal } from '../../common/ConfirmModal.tsx'
 import { StatCard } from '../shared/StatCard.tsx'
@@ -848,7 +851,7 @@ function CollectionModule({
       setScheduleStatus('scheduled')
       onChanged()
     } catch (e) {
-      setError(getFriendlyAuthError(e))
+      setError(getFriendlyWorkflowError(e))
     }
   }
 
@@ -864,7 +867,7 @@ function CollectionModule({
       await updateAdminSchedule(input)
       onChanged()
     } catch (e) {
-      setError(getFriendlyAuthError(e))
+      setError(getFriendlyWorkflowError(e))
     } finally {
       setBusyRowId(null)
     }
