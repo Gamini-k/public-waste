@@ -600,6 +600,38 @@ export function CitizenReportForm({
     },
   )
 
+  function addEvidenceFiles(incoming: File[]) {
+    const merged = mergeSelectedComplaintImages(
+      selectedImagesRef.current,
+      incoming,
+      MAX_EVIDENCE_IMAGES,
+    )
+    draftEdited.current = true
+    setImageNotice(merged.rejectedReason)
+    setSelectedImages(merged.files)
+    setValue('images', merged.files, {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
+    selectedImagesRef.current = merged.files
+    const values = getValues()
+    void saveCitizenReportDraft(
+      userId,
+      {
+        title: values.title,
+        categoryId: values.categoryId,
+        wardId: values.wardId,
+        priority: values.priority,
+        incidentAt: values.incidentAt,
+        description: values.description,
+        address: values.address,
+        latitude: values.latitude,
+        longitude: values.longitude,
+      },
+      merged.files,
+    ).catch(() => undefined)
+  }
+
   if (categoryError) {
     return (
       <ErrorState
@@ -1074,6 +1106,16 @@ export function CitizenReportForm({
           >
             Choose files from laptop
           </label>
+          <div
+            className="border-line text-muted rounded-xl border border-dashed px-4 py-3 text-xs"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault()
+              addEvidenceFiles(Array.from(event.dataTransfer.files))
+            }}
+          >
+            Or drag photos here from a laptop folder.
+          </div>
           <input
             accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
             aria-describedby={errors.images ? 'complaint-images-error' : undefined}
@@ -1083,36 +1125,7 @@ export function CitizenReportForm({
             multiple
             onChange={(event) => {
               const input = event.currentTarget
-              const incoming = Array.from(input.files ?? [])
-              const merged = mergeSelectedComplaintImages(
-                selectedImages,
-                incoming,
-                MAX_EVIDENCE_IMAGES,
-              )
-              draftEdited.current = true
-              setImageNotice(merged.rejectedReason)
-              setSelectedImages(merged.files)
-              setValue('images', merged.files, {
-                shouldValidate: true,
-                shouldDirty: true,
-              })
-              selectedImagesRef.current = merged.files
-              const values = getValues()
-              void saveCitizenReportDraft(
-                userId,
-                {
-                  title: values.title,
-                  categoryId: values.categoryId,
-                  wardId: values.wardId,
-                  priority: values.priority,
-                  incidentAt: values.incidentAt,
-                  description: values.description,
-                  address: values.address,
-                  latitude: values.latitude,
-                  longitude: values.longitude,
-                },
-                merged.files,
-              ).catch(() => undefined)
+              addEvidenceFiles(Array.from(input.files ?? []))
               input.value = ''
             }}
             type="file"
