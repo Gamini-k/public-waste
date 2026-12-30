@@ -1067,11 +1067,17 @@ export function CitizenReportForm({
               </p>
             </div>
           </div>
+          <label
+            className="border-line bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 w-fit cursor-pointer items-center rounded-xl border px-4 text-sm font-semibold transition"
+            htmlFor="complaint-images"
+          >
+            Choose files
+          </label>
           <input
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+            accept=".jpg,.jpeg,.png,.webp,image/*"
             aria-describedby={errors.images ? 'complaint-images-error' : undefined}
             aria-invalid={Boolean(errors.images)}
-            className="text-mist file:border-line file:bg-panel-raised file:text-ink file:hover:border-neon/30 w-full text-sm file:mr-3 file:min-h-10 file:rounded-xl file:border file:px-3 file:font-medium file:transition"
+            className="sr-only"
             id="complaint-images"
             multiple
             onChange={(event) => {
