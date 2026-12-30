@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   AlertTriangle,
+  Camera,
   LocateFixed,
   MapPin,
   Paperclip,
@@ -8,6 +9,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  X,
 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -56,7 +58,6 @@ import { normalizeAppError } from '../../../utils/errors.ts'
 import {
   COMPLAINT_PRIORITY_OPTIONS,
   complaintFormFieldsSchema,
-  getComplaintEvidenceMimeType,
   getComplaintImageMimeType,
   mergeSelectedComplaintImages,
 } from '../../../utils/complaintReportingRules.ts'
@@ -82,8 +83,8 @@ const imageSchema = z
     'Each image must be 10 MiB or smaller.',
   )
   .refine(
-    (file) => Boolean(getComplaintEvidenceMimeType(file)),
-    'Use a JPG, PNG, WebP, PDF, DOC, DOCX, or TXT file.',
+    (file) => Boolean(getComplaintImageMimeType(file)),
+    'Use a JPG, PNG, or WebP image.',
   )
 
 const reportSchema = complaintFormFieldsSchema.extend({
@@ -137,6 +138,17 @@ export function CitizenReportForm({
 
   const [selectedImages, setSelectedImages] = useState<File[]>([])
   const evidenceInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
+  const cameraVideoRef = useRef<HTMLVideoElement>(null)
+  const cameraStreamRef = useRef<MediaStream | null>(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const [cameraError, setCameraError] = useState<string | null>(null)
+  const [isMobileDevice] = useState(
+    () =>
+      typeof navigator !== 'undefined' &&
+      (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+        navigator.maxTouchPoints > 1),
+  )
   const [imageNotice, setImageNotice] = useState<string | null>(null)
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const [linkedBin, setLinkedBin] = useState<SmartBinRecord | null>(null)
@@ -180,6 +192,67 @@ export function CitizenReportForm({
   const draftReady = useRef(false)
   const draftEdited = useRef(false)
   const selectedImagesRef = useRef<File[]>([])
+
+  const stopCamera = useCallback(() => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
+    cameraStreamRef.current = null
+    if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null
+    setCameraOpen(false)
+  }, [])
+
+  useEffect(() => stopCamera, [stopCamera])
+
+  async function startCamera() {
+    setCameraError(null)
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('This device or browser does not provide webcam access.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: 'environment' },
+      })
+      cameraStreamRef.current = stream
+      setCameraOpen(true)
+      requestAnimationFrame(() => {
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = stream
+          void cameraVideoRef.current.play().catch(() => undefined)
+        }
+      })
+    } catch {
+      setCameraError('Camera access was blocked. Allow camera permission or use Add photo instead.')
+      stopCamera()
+    }
+  }
+
+  function captureCameraPhoto() {
+    const video = cameraVideoRef.current
+    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      setCameraError('The camera is not ready yet. Please wait and try Capture again.')
+      return
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    const context = canvas.getContext('2d')
+    if (!context) {
+      setCameraError('Unable to capture the camera frame. Use Add photo instead.')
+      return
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setCameraError('Unable to capture the camera frame. Use Add photo instead.')
+        return
+      }
+      addEvidenceFiles([
+        new File([blob], `complaint-photo-${Date.now()}.jpg`, { type: 'image/jpeg' }),
+      ])
+      stopCamera()
+    }, 'image/jpeg', 0.92)
+  }
 
   useEffect(() => {
     let active = true
@@ -602,13 +675,18 @@ export function CitizenReportForm({
   )
 
   function addEvidenceFiles(incoming: File[]) {
+    const photos = incoming.filter((file) => Boolean(getComplaintImageMimeType(file)))
     const merged = mergeSelectedComplaintImages(
       selectedImagesRef.current,
-      incoming,
+      photos,
       MAX_EVIDENCE_IMAGES,
     )
     draftEdited.current = true
-    setImageNotice(merged.rejectedReason)
+    setImageNotice(
+      incoming.length !== photos.length
+        ? 'Photo rejected. Use a JPG, PNG, or WebP image no larger than 10 MiB.'
+        : merged.rejectedReason,
+    )
     setSelectedImages(merged.files)
     setValue('images', merged.files, {
       shouldValidate: true,
@@ -1094,43 +1172,85 @@ export function CitizenReportForm({
               <Paperclip aria-hidden="true" size={17} />
             </span>
             <div>
-              <h3 className="text-ink text-sm font-semibold">Upload from laptop</h3>
+              <h3 className="text-ink text-sm font-semibold">Add photos</h3>
               <p className="text-muted mt-1 text-xs leading-5">
-                Required. Choose up to {MAX_EVIDENCE_IMAGES} images or documents; 10 MiB
-                each. Use JPG, PNG, or WebP photos (HEIC/HEIF is not supported). Select
-                files saved on your laptop.
+                Required. Add up to {MAX_EVIDENCE_IMAGES} JPG, PNG, or WebP photos; each
+                must be 10 MiB or smaller. HEIC/HEIF is not supported.
               </p>
             </div>
           </div>
-          <div
-            className="border-line text-muted rounded-xl border border-dashed px-4 py-3 text-xs"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault()
-              addEvidenceFiles(Array.from(event.dataTransfer.files))
-            }}
-          >
-            Or drag photos here from a laptop folder.
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm transition">
+              <Paperclip aria-hidden="true" className="text-neon" size={16} />
+              <span>Add photo</span>
+              <input
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                aria-describedby={errors.images ? 'complaint-images-error' : undefined}
+                aria-invalid={Boolean(errors.images)}
+                className="sr-only"
+                id="complaint-images"
+                multiple
+                onChange={(event) => {
+                  addEvidenceFiles(Array.from(event.currentTarget.files ?? []))
+                  event.currentTarget.value = ''
+                }}
+                ref={evidenceInputRef}
+                type="file"
+              />
+            </label>
+            {isMobileDevice ? (
+              <label className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm transition">
+                <Camera aria-hidden="true" className="text-neon" size={16} />
+                <span>Take photo</span>
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="sr-only"
+                  id="complaint-camera-input"
+                  onChange={(event) => {
+                    addEvidenceFiles(Array.from(event.currentTarget.files ?? []))
+                    event.currentTarget.value = ''
+                  }}
+                  ref={cameraInputRef}
+                  type="file"
+                />
+              </label>
+            ) : (
+              <Button
+                leadingIcon={<Camera aria-hidden="true" size={16} />}
+                onClick={() => void startCamera()}
+                type="button"
+                variant="secondary"
+              >
+                Take photo
+              </Button>
+            )}
           </div>
-          <label className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-4 py-2.5 text-sm transition">
-            <span>Choose files from laptop</span>
-            <input
-              accept=".jpg,.jpeg,.png,.webp,.jfif,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-              aria-describedby={errors.images ? 'complaint-images-error' : undefined}
-              aria-invalid={Boolean(errors.images)}
-              className="sr-only"
-              id="complaint-images"
-              multiple
-              onChange={(event) => {
-                const files = Array.from(event.currentTarget.files ?? [])
-                addEvidenceFiles(files)
-                // Clear after reading so selecting the same file again still fires change.
-                event.currentTarget.value = ''
-              }}
-              ref={evidenceInputRef}
-              type="file"
-            />
-          </label>
+          {cameraError && (
+            <p className="text-danger text-xs" role="alert">
+              {cameraError}
+            </p>
+          )}
+          {cameraOpen && (
+            <div className="border-line bg-abyss grid gap-3 rounded-xl border p-3">
+              <video
+                aria-label="Camera preview"
+                autoPlay
+                className="bg-black max-h-72 w-full rounded-lg object-contain"
+                playsInline
+                ref={cameraVideoRef}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={captureCameraPhoto} type="button">
+                  Capture
+                </Button>
+                <Button onClick={stopCamera} type="button" variant="secondary">
+                  <X aria-hidden="true" size={16} />
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
           <p className="text-muted text-xs">
             {selectedImages.length} / {MAX_EVIDENCE_IMAGES} files attached. At least one
             file is required; uploads are stored privately in Supabase.
