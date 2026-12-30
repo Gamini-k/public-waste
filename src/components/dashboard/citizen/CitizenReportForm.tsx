@@ -1100,12 +1100,6 @@ export function CitizenReportForm({
               </p>
             </div>
           </div>
-          <label
-            className="border-line bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 w-fit cursor-pointer items-center rounded-xl border px-4 text-sm font-semibold transition"
-            htmlFor="complaint-images"
-          >
-            Choose files from laptop
-          </label>
           <div
             className="border-line text-muted rounded-xl border border-dashed px-4 py-3 text-xs"
             onDragOver={(event) => event.preventDefault()}
@@ -1117,10 +1111,10 @@ export function CitizenReportForm({
             Or drag photos here from a laptop folder.
           </div>
           <input
-            accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.jfif,.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
             aria-describedby={errors.images ? 'complaint-images-error' : undefined}
             aria-invalid={Boolean(errors.images)}
-            className="sr-only"
+            className="border-line bg-panel-raised text-ink block min-h-11 w-full cursor-pointer rounded-xl border px-3 py-2 text-sm"
             id="complaint-images"
             multiple
             onChange={(event) => {
