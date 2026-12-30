@@ -1117,10 +1117,15 @@ export function CitizenReportForm({
             className="border-line bg-panel-raised text-ink block min-h-11 w-full cursor-pointer rounded-xl border px-3 py-2 text-sm"
             id="complaint-images"
             multiple
+            onClick={(event) => {
+              // Clear only when opening a new picker. Clearing immediately in
+              // onChange can make some Windows/Edge file dialogs report the
+              // selection as cancelled before React finishes processing it.
+              event.currentTarget.value = ''
+            }}
             onChange={(event) => {
               const input = event.currentTarget
               addEvidenceFiles(Array.from(input.files ?? []))
-              input.value = ''
             }}
             type="file"
           />
