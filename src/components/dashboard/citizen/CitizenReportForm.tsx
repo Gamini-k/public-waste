@@ -56,6 +56,7 @@ import { normalizeAppError } from '../../../utils/errors.ts'
 import {
   COMPLAINT_PRIORITY_OPTIONS,
   complaintFormFieldsSchema,
+  getComplaintEvidenceMimeType,
   getComplaintImageMimeType,
   mergeSelectedComplaintImages,
 } from '../../../utils/complaintReportingRules.ts'
@@ -81,8 +82,8 @@ const imageSchema = z
     'Each image must be 10 MiB or smaller.',
   )
   .refine(
-    (file) => Boolean(getComplaintImageMimeType(file)),
-    'Use a JPG, JPEG, PNG, or WebP image.',
+    (file) => Boolean(getComplaintEvidenceMimeType(file)),
+    'Use a JPG, PNG, WebP, PDF, DOC, DOCX, or TXT file.',
   )
 
 const reportSchema = complaintFormFieldsSchema.extend({
@@ -1062,8 +1063,8 @@ export function CitizenReportForm({
             <div>
               <h3 className="text-ink text-sm font-semibold">Add photographs</h3>
               <p className="text-muted mt-1 text-xs leading-5">
-                Required. Choose up to {MAX_EVIDENCE_IMAGES} JPG, JPEG, PNG, or WebP
-                images; 10 MiB each. Camera photos can also feed AI classification.
+                Required. Choose up to {MAX_EVIDENCE_IMAGES} images or documents; 10 MiB
+                each. Camera photos can also feed AI classification.
               </p>
             </div>
           </div>
@@ -1074,7 +1075,7 @@ export function CitizenReportForm({
             Choose files
           </label>
           <input
-            accept=".jpg,.jpeg,.png,.webp,image/*"
+            accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
             aria-describedby={errors.images ? 'complaint-images-error' : undefined}
             aria-invalid={Boolean(errors.images)}
             className="sr-only"
@@ -1117,8 +1118,8 @@ export function CitizenReportForm({
             type="file"
           />
           <p className="text-muted text-xs">
-            {selectedImages.length} / {MAX_EVIDENCE_IMAGES} photographs attached. At least
-            one photo is required; uploads are stored privately in Supabase.
+            {selectedImages.length} / {MAX_EVIDENCE_IMAGES} files attached. At least one
+            file is required; uploads are stored privately in Supabase.
           </p>
           {imageNotice && (
             <p className="text-warning text-xs" role="status">
@@ -1130,8 +1131,11 @@ export function CitizenReportForm({
               {errors.images.message}
             </p>
           )}
-          {selectedImages.length > 0 && (
-            <LocalImagePreviews files={selectedImages} label="Selected complaint image" />
+          {selectedImages.some((file) => Boolean(getComplaintImageMimeType(file))) && (
+            <LocalImagePreviews
+              files={selectedImages.filter((file) => Boolean(getComplaintImageMimeType(file)))}
+              label="Selected complaint image"
+            />
           )}
           {selectedImages.length > 0 && (
             <ul className="grid gap-2">

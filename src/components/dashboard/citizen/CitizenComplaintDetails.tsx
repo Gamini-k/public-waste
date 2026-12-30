@@ -318,12 +318,18 @@ function ComplaintDetailContent({
                   rel="noreferrer"
                   target="_blank"
                 >
-                  <img
-                    alt={`Evidence ${index + 1} for complaint ${complaint.complaint_number}`}
-                    className="h-52 w-full object-cover"
-                    loading="lazy"
-                    src={image.url}
-                  />
+                  {isImageEvidencePath(image.path) ? (
+                    <img
+                      alt={`Evidence ${index + 1} for complaint ${complaint.complaint_number}`}
+                      className="h-52 w-full object-cover"
+                      loading="lazy"
+                      src={image.url}
+                    />
+                  ) : (
+                    <span className="text-neon flex h-52 items-center justify-center px-4 text-sm font-semibold">
+                      Open attached document
+                    </span>
+                  )}
                   <span className="text-muted block px-3 py-2 text-xs">
                     Added {formatDashboardDate(image.created_at)}
                   </span>
@@ -625,6 +631,10 @@ function ComplaintDetailContent({
       )}
     </div>
   )
+}
+
+function isImageEvidencePath(path: string): boolean {
+  return /\.(jpe?g|png|webp)$/i.test(path)
 }
 
 function DetailFact({ label, value }: { label: string; value: string }) {

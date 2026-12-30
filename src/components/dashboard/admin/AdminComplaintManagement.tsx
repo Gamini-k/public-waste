@@ -1002,12 +1002,18 @@ function EvidenceGallery({ images }: { images: AdminComplaintDetail['images'] })
             rel="noreferrer"
             target="_blank"
           >
-            <img
-              alt={`Citizen evidence ${index + 1}`}
-              className="h-48 w-full object-cover"
-              loading="lazy"
-              src={image.url}
-            />
+            {isImageEvidencePath(image.storage_path) ? (
+              <img
+                alt={`Citizen evidence ${index + 1}`}
+                className="h-48 w-full object-cover"
+                loading="lazy"
+                src={image.url}
+              />
+            ) : (
+              <span className="text-neon flex h-48 items-center justify-center px-4 text-sm font-semibold">
+                Open attached document
+              </span>
+            )}
           </a>
         ) : (
           <div
@@ -1020,6 +1026,10 @@ function EvidenceGallery({ images }: { images: AdminComplaintDetail['images'] })
       )}
     </div>
   )
+}
+
+function isImageEvidencePath(path: string): boolean {
+  return /\.(jpe?g|png|webp)$/i.test(path)
 }
 
 function EvidenceLink({ label, url }: { label: string; url: string | null }) {

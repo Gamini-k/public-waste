@@ -36,11 +36,22 @@ export const ALLOWED_COMPLAINT_IMAGE_TYPES = new Set([
   'image/webp',
 ])
 
+export const ALLOWED_COMPLAINT_DOCUMENT_TYPES = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+])
+
 const complaintImageMimeByExtension: Record<string, string> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  txt: 'text/plain',
 }
 
 /**
@@ -56,6 +67,17 @@ export function getComplaintImageMimeType(file: FileLike): string | null {
   if (mime) return null
   const extension = file.name.toLowerCase().split('.').pop() ?? ''
   return complaintImageMimeByExtension[extension] ?? null
+}
+
+export function getComplaintEvidenceMimeType(file: FileLike): string | null {
+  const imageMime = getComplaintImageMimeType(file)
+  if (imageMime) return imageMime
+  const mime = file.type.toLowerCase()
+  if (ALLOWED_COMPLAINT_DOCUMENT_TYPES.has(mime)) return mime
+  if (mime) return null
+  const extension = file.name.toLowerCase().split('.').pop() ?? ''
+  const inferred = complaintImageMimeByExtension[extension] ?? null
+  return inferred && ALLOWED_COMPLAINT_DOCUMENT_TYPES.has(inferred) ? inferred : null
 }
 
 export const complaintFormFieldsSchema = z
@@ -95,8 +117,8 @@ export function mergeSelectedComplaintImages<T extends FileLike>(
   let rejectedReason: string | null = null
 
   for (const file of incoming) {
-    if (!getComplaintImageMimeType(file)) {
-      rejectedReason = 'Only JPG, JPEG, PNG, or WebP images are allowed.'
+    if (!getComplaintEvidenceMimeType(file)) {
+      rejectedReason = 'Use a JPG, PNG, WebP, PDF, DOC, DOCX, or TXT file.'
       continue
     }
     if (file.size === 0 || file.size > MAX_COMPLAINT_IMAGE_BYTES) {

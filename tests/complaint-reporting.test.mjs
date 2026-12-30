@@ -82,7 +82,7 @@ test('complaint form schema validates priority, date/time, coordinates, and text
   assert.equal(invalidPriority.success, false)
 })
 
-test('multiple image upload helper merges safely, rejects invalid types/sizes, and caps at 5', () => {
+test('complaint evidence upload helper merges safely, accepts documents, and caps at 5', () => {
   const makeImg = (name, size = 1024, type = 'image/jpeg', lastModified = 100) => ({
     name,
     size,
@@ -97,12 +97,12 @@ test('multiple image upload helper merges safely, rejects invalid types/sizes, a
   assert.equal(first.files.length, 2)
   assert.equal(first.rejectedReason, null)
 
-  // Reject oversized or unsupported type
+  // Reject oversized files while accepting supported documents
   const bad = mergeSelectedComplaintImages(first.files, [
     makeImg('doc.pdf', 1024, 'application/pdf'),
     makeImg('huge.jpg', 20 * 1024 * 1024, 'image/jpeg'),
   ])
-  assert.equal(bad.files.length, 2)
+  assert.equal(bad.files.length, 3)
   assert.ok(bad.rejectedReason !== null)
 
   // Cap at 5 files across multi-pick batches

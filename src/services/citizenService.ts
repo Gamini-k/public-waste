@@ -15,14 +15,22 @@ import {
   MAX_AVATAR_BYTES,
   PROFILE_AVATARS_BUCKET,
 } from '../utils/citizenProfileRules.ts'
-import { getComplaintImageMimeType } from '../utils/complaintReportingRules.ts'
+import { getComplaintEvidenceMimeType } from '../utils/complaintReportingRules.ts'
 
 export { MAX_AVATAR_BYTES, PROFILE_AVATARS_BUCKET }
 export const COMPLAINT_EVIDENCE_BUCKET = 'pwm-complaint-evidence'
 export const COMPLAINT_IMAGES_BUCKET = 'complaint-images'
 export const MAX_EVIDENCE_IMAGE_BYTES = 10 * 1024 * 1024
 export const MAX_EVIDENCE_IMAGES = 5
-const allowedEvidenceMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const allowedEvidenceMimeTypes = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+])
 
 export const complaintStatuses = [
   'submitted',
@@ -124,7 +132,7 @@ export interface ComplaintDetail {
   categoryName: string
   wardNumber: number
   wardName: string
-  images: Array<{ id: string; created_at: string; url: string | null }>
+  images: Array<{ id: string; created_at: string; path: string; url: string | null }>
   timeline: StatusHistoryRecord[]
   collectionRecords: Array<
     CollectionRecord & { beforeUrl: string | null; afterUrl: string | null }
@@ -768,7 +776,7 @@ export async function createCitizenComplaint(input: {
       (file) =>
         file.size === 0 ||
         file.size > MAX_EVIDENCE_IMAGE_BYTES ||
-        !allowedEvidenceMimeTypes.has(getComplaintImageMimeType(file) ?? ''),
+        !allowedEvidenceMimeTypes.has(getComplaintEvidenceMimeType(file) ?? ''),
     )
   ) {
     throw new Error('Use a JPG, PNG, or WebP photo no larger than 10 MiB.')
@@ -788,7 +796,7 @@ export async function createCitizenComplaint(input: {
         .from(COMPLAINT_IMAGES_BUCKET)
         .upload(path, file, {
           cacheControl: '3600',
-          contentType: getComplaintImageMimeType(file) ?? 'application/octet-stream',
+          contentType: getComplaintEvidenceMimeType(file) ?? 'application/octet-stream',
           upsert: false,
         })
       if (uploadError) throw uploadError
@@ -1003,6 +1011,7 @@ export async function getCitizenComplaintDetail(
     images: complaintImages.map((image) => ({
       id: image.id,
       created_at: image.created_at,
+      path: image.storage_path,
       url: signedUrlByPath.get(image.storage_path) ?? null,
     })),
     timeline,
