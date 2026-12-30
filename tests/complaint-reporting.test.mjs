@@ -97,6 +97,10 @@ test('complaint evidence upload helper merges safely, accepts documents, and cap
   assert.equal(first.files.length, 2)
   assert.equal(first.rejectedReason, null)
 
+  const jfif = mergeSelectedComplaintImages([], [makeImg('downloaded-photo.jfif', 1024, '')])
+  assert.equal(jfif.files.length, 1)
+  assert.equal(jfif.rejectedReason, null)
+
   // Reject oversized files while accepting supported documents
   const bad = mergeSelectedComplaintImages(first.files, [
     makeImg('doc.pdf', 1024, 'application/pdf'),

@@ -46,6 +46,8 @@ export const ALLOWED_COMPLAINT_DOCUMENT_TYPES = new Set([
 const complaintImageMimeByExtension: Record<string, string> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  // JFIF is a common extension used by downloaded JPEG photos.
+  jfif: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
   pdf: 'application/pdf',
