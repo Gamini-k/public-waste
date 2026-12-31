@@ -951,7 +951,10 @@ export async function listSmartBins(): Promise<SmartBinRecord[]> {
     client
       .from('smart_bins')
       .select(
-        'id, bin_code, qr_token, device_id, sensor_model, sensor_protocol, ward_id, location_name, latitude, longitude, bin_type, capacity_liters, fill_level_percent, battery_percent, sensor_status, last_telemetry_at, is_active',
+        // Keep the map read compatible with the guaranteed smart_bins schema.
+        // Optional hardware metadata is defaulted by the parser below when a
+        // deployment has not yet applied the later integration columns.
+        'id, bin_code, qr_token, ward_id, location_name, latitude, longitude, bin_type, capacity_liters, fill_level_percent, battery_percent, sensor_status, last_telemetry_at, is_active',
       )
       .order('bin_code', { ascending: true }),
     client.from('wards').select('id, ward_number, ward_name'),
