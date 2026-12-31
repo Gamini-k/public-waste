@@ -161,7 +161,6 @@ export function CitizenReportForm({
     reset,
     setFocus,
     trigger,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<ReportValues>({
     resolver: zodResolver(reportSchema),
@@ -206,33 +205,30 @@ export function CitizenReportForm({
     }
   }, [reset, userId])
 
+  const watchedValues = useWatch({ control })
+
   useEffect(() => {
-    let saveTimer: ReturnType<typeof setTimeout> | undefined
-    const subscription = watch((values, event) => {
-      if (event.type === 'change') draftEdited.current = true
-      if (!draftReady.current) return
-      if (saveTimer) clearTimeout(saveTimer)
-      const fields = {
-        title: values.title ?? '',
-        categoryId: values.categoryId ?? '',
-        wardId: values.wardId ?? '',
-        priority: values.priority ?? 'normal',
-        incidentAt: values.incidentAt ?? '',
-        description: values.description ?? '',
-        address: values.address ?? '',
-        latitude: values.latitude ?? null,
-        longitude: values.longitude ?? null,
-      }
-      const images = selectedImagesRef.current
-      saveTimer = setTimeout(() => {
-        void saveCitizenReportDraft(userId, fields, images).catch(() => undefined)
-      }, 250)
-    })
-    return () => {
-      subscription.unsubscribe()
-      if (saveTimer) clearTimeout(saveTimer)
+    if (!draftReady.current) return
+    draftEdited.current = true
+    const fields = {
+      title: watchedValues.title ?? '',
+      categoryId: watchedValues.categoryId ?? '',
+      wardId: watchedValues.wardId ?? '',
+      priority: watchedValues.priority ?? 'normal',
+      incidentAt: watchedValues.incidentAt ?? '',
+      description: watchedValues.description ?? '',
+      address: watchedValues.address ?? '',
+      latitude: watchedValues.latitude ?? null,
+      longitude: watchedValues.longitude ?? null,
     }
-  }, [userId, watch])
+    const images = selectedImagesRef.current
+    const saveTimer = window.setTimeout(() => {
+      void saveCitizenReportDraft(userId, fields, images).catch(() => undefined)
+    }, 250)
+    return () => {
+      window.clearTimeout(saveTimer)
+    }
+  }, [userId, watchedValues])
 
   const selectedLatitude = useWatch({ control, name: 'latitude' })
   const selectedLongitude = useWatch({ control, name: 'longitude' })

@@ -138,8 +138,8 @@ export function AdminAnalytics({
     (reportPage + 1) * reportPageSize,
   )
 
-  const exportCsv = (rows: Array<Record<string, unknown>>, name: string) => {
-    exportRowsToCsv(rows, `${name}-${from}-${to}.csv`)
+  const exportCsv = async (rows: Array<Record<string, unknown>>, name: string) => {
+    await exportRowsToCsv(rows, `${name}-${from}-${to}.csv`)
   }
 
   const handleExportPdf = async () => {

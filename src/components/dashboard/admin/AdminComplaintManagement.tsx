@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
 import {
   assignAdminComplaint,
@@ -1123,13 +1123,20 @@ export function AdminComplaintManagement() {
     revision,
   ])
 
-  useEffect(
-    () =>
-      subscribeToAuthorizedTable('admin-complaints', 'complaints', () =>
-        setRevision((value) => value + 1),
-      ),
-    [],
-  )
+  const refreshTimer = useRef<number | null>(null)
+  useEffect(() => {
+    const unsubscribe = subscribeToAuthorizedTable('admin-complaints', 'complaints', () => {
+      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current)
+      refreshTimer.current = window.setTimeout(() => {
+        refreshTimer.current = null
+        setRevision((value) => value + 1)
+      }, 250)
+    })
+    return () => {
+      unsubscribe()
+      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true

@@ -1,5 +1,3 @@
-import Papa from 'papaparse'
-
 function sanitizeCsvCell(value: unknown): unknown {
   if (typeof value !== 'string') return value
   const trimmed = value.trimStart()
@@ -9,10 +7,11 @@ function sanitizeCsvCell(value: unknown): unknown {
   return value
 }
 
-export function exportRowsToCsv(
+export async function exportRowsToCsv(
   rows: Array<Record<string, unknown>>,
   fileName: string,
-): void {
+): Promise<void> {
+  const { default: Papa } = await import('papaparse')
   const sanitized = rows.map((row) =>
     Object.fromEntries(
       Object.entries(row).map(([key, value]) => [key, sanitizeCsvCell(value)]),

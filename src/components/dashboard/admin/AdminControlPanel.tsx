@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../context/useAuth.ts'
 import {
@@ -48,14 +48,15 @@ import { PageHeader } from '../../ui/PageHeader.tsx'
 import { SelectField } from '../../ui/SelectField.tsx'
 import { StatusBadge } from '../../ui/StatusBadge.tsx'
 import { TextField } from '../../ui/TextField.tsx'
-import { AdminAnalytics } from './AdminAnalytics.tsx'
-import { SuperAdminDashboard } from './SuperAdminDashboard.tsx'
-import { WardAdminDashboard } from './WardAdminDashboard.tsx'
-import { AdminComplaintManagement } from './AdminComplaintManagement.tsx'
-import { AdminLiveMapAndRoutes, AdminSmartBinsModule } from './AdminSmartFeatures.tsx'
-import { CreateStaffAccountCard } from './CreateStaffAccountCard.tsx'
-import { WardManagementModule } from './WardManagementModule.tsx'
-import { WorkerManagementModule } from './WorkerManagementModule.tsx'
+const AdminAnalytics = lazy(async () => ({ default: (await import('./AdminAnalytics.tsx')).AdminAnalytics }))
+const SuperAdminDashboard = lazy(async () => ({ default: (await import('./SuperAdminDashboard.tsx')).SuperAdminDashboard }))
+const WardAdminDashboard = lazy(async () => ({ default: (await import('./WardAdminDashboard.tsx')).WardAdminDashboard }))
+const AdminComplaintManagement = lazy(async () => ({ default: (await import('./AdminComplaintManagement.tsx')).AdminComplaintManagement }))
+const AdminLiveMapAndRoutes = lazy(async () => ({ default: (await import('./AdminSmartFeatures.tsx')).AdminLiveMapAndRoutes }))
+const AdminSmartBinsModule = lazy(async () => ({ default: (await import('./AdminSmartFeatures.tsx')).AdminSmartBinsModule }))
+const CreateStaffAccountCard = lazy(async () => ({ default: (await import('./CreateStaffAccountCard.tsx')).CreateStaffAccountCard }))
+const WardManagementModule = lazy(async () => ({ default: (await import('./WardManagementModule.tsx')).WardManagementModule }))
+const WorkerManagementModule = lazy(async () => ({ default: (await import('./WorkerManagementModule.tsx')).WorkerManagementModule }))
 
 type Section =
   | 'overview'
@@ -89,13 +90,16 @@ const allSections: Array<{
   { id: 'settings', label: 'Settings', superAdminOnly: true },
 ]
 
-function useAdminData<T>(loader: () => Promise<T>, revision: number) {
+function useAdminData<T>(loader: () => Promise<T>, revision: number, enabled = true) {
   const [state, setState] = useState<{ data: T | null; error: string | null }>({
     data: null,
     error: null,
   })
   useEffect(() => {
     let active = true
+    if (!enabled) return () => {
+      active = false
+    }
     void loader()
       .then((data) => {
         if (active) setState({ data, error: null })
@@ -106,7 +110,7 @@ function useAdminData<T>(loader: () => Promise<T>, revision: number) {
     return () => {
       active = false
     }
-  }, [loader, revision])
+  }, [enabled, loader, revision])
   return state
 }
 
@@ -1407,14 +1411,28 @@ export function AdminControlPanel() {
     [isSuperAdmin],
   )
 
-  const stats = useAdminData(statsLoader, revision)
-  const workers = useAdminData(listAdminWorkers, revision)
-  const wards = useAdminData(wardsLoader, revision)
-  const categories = useAdminData(listAdminCategories, revision)
-  const schedules = useAdminData(listAdminSchedules, revision)
-  const logs = useAdminData(listAdminActivityLogs, revision)
-  const wardAdmins = useAdminData(wardAdminsLoader, revision)
-  const cleanliness = useAdminData(listWardCleanlinessRanking, revision)
+  const needsWards = ['live_map', 'smart_bins', 'wards', 'users', 'workers', 'collection', 'analytics'].includes(section)
+  const needsWorkers = ['workers', 'collection', 'analytics'].includes(section)
+  const stats = useAdminData(statsLoader, revision, !isSuperAdmin && section === 'overview')
+  const workers = useAdminData(listAdminWorkers, revision, needsWorkers)
+  const wards = useAdminData(wardsLoader, revision, needsWards)
+  const categories = useAdminData(
+    listAdminCategories,
+    revision,
+    ['collection', 'analytics'].includes(section),
+  )
+  const schedules = useAdminData(listAdminSchedules, revision, section === 'collection')
+  const logs = useAdminData(listAdminActivityLogs, revision, section === 'activity')
+  const wardAdmins = useAdminData(
+    wardAdminsLoader,
+    revision,
+    ['users', 'wards'].includes(section),
+  )
+  const cleanliness = useAdminData(
+    listWardCleanlinessRanking,
+    revision,
+    !isSuperAdmin && section === 'overview',
+  )
 
   const visibleSections = useMemo(
     () => allSections.filter((item) => isSuperAdmin || !item.superAdminOnly),
@@ -1663,7 +1681,11 @@ export function AdminControlPanel() {
             </button>
           ))}
         </nav>
-        <div className="min-w-0">{content}</div>
+        <div className="min-w-0">
+          <Suspense fallback={<LoadingCard label="Loading admin section…" />}>
+            {content}
+          </Suspense>
+        </div>
       </div>
     </div>
   )

@@ -376,22 +376,46 @@ async function loadLookupRows(ids: string[]) {
 
 async function signEvidence(path: string | null): Promise<string | null> {
   if (!path) return null
+  const cached = getCachedSignedUrl(`${COMPLAINT_EVIDENCE_BUCKET}:${path}`)
+  if (cached !== undefined) return cached
   const { data, error } = await getSupabaseClient()
     .storage.from(COMPLAINT_EVIDENCE_BUCKET)
     .createSignedUrl(path, 10 * 60)
-  if (error) return null
-  return data.signedUrl
+  const url = error ? null : data.signedUrl
+  setCachedSignedUrl(`${COMPLAINT_EVIDENCE_BUCKET}:${path}`, url)
+  return url
 }
 
 async function signComplaintImage(path: string): Promise<string | null> {
   const client = getSupabaseClient()
   for (const bucket of [COMPLAINT_IMAGES_BUCKET, COMPLAINT_EVIDENCE_BUCKET]) {
+    const cached = getCachedSignedUrl(`${bucket}:${path}`)
+    if (cached !== undefined) return cached
     const { data, error } = await client.storage
       .from(bucket)
       .createSignedUrl(path, 10 * 60)
-    if (!error) return data.signedUrl
+    if (!error) {
+      setCachedSignedUrl(`${bucket}:${path}`, data.signedUrl)
+      return data.signedUrl
+    }
   }
   return null
+}
+
+const SIGNED_URL_CACHE_TTL_MS = 9 * 60 * 1000
+const signedUrlCache = new Map<string, { url: string | null; expiresAt: number }>()
+
+function getCachedSignedUrl(key: string): string | null | undefined {
+  const entry = signedUrlCache.get(key)
+  if (!entry || entry.expiresAt <= Date.now()) {
+    signedUrlCache.delete(key)
+    return undefined
+  }
+  return entry.url
+}
+
+function setCachedSignedUrl(key: string, url: string | null): void {
+  signedUrlCache.set(key, { url, expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS })
 }
 
 async function signImages<T extends { storage_path: string }>(

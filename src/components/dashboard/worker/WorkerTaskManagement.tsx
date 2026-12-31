@@ -535,6 +535,7 @@ function EvidencePreview({ label, url }: { label: string; url: string | null }) 
       <img
         alt={`${label} collection evidence`}
         className="h-36 w-full object-cover"
+        loading="lazy"
         src={url}
       />
     </a>

@@ -329,9 +329,9 @@ export function WardManagementModule({
     }
   }
 
-  function exportWardSummaryCsv() {
+  async function exportWardSummaryCsv() {
     if (!inspectedWard || !workspaceData) return
-    exportRowsToCsv(
+    await exportRowsToCsv(
       workspaceData.complaints.map((c) => ({
         ward_number: inspectedWard.ward_number,
         ward_name: inspectedWard.ward_name,

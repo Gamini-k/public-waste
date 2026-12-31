@@ -114,9 +114,9 @@ export function SuperAdminDashboard() {
   const requestKey = `${fromDate}:${toDate}`
   const loading = loadedKey !== requestKey
   const summary = data?.summary
-  const exportWards = () => {
+  const exportWards = async () => {
     if (!data) return
-    exportRowsToCsv(
+    await exportRowsToCsv(
       data.wardComparison.map((ward) => ({
         ward_number: ward.ward_number,
         ward_name: ward.ward_name,
