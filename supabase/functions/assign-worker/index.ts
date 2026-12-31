@@ -30,12 +30,29 @@ Deno.serve(async (req) => {
       return json({ taskId: data, complaintId: input.complaintId, reassigned: true }, 200)
     }
 
-    const { data, error } = await ctx.client.rpc('pwm_admin_assign_complaint', {
+    const assignmentPayload = {
       target_complaint_id: input.complaintId,
       target_worker_id: input.workerId,
       assignment_reason: input.reason.trim() || null,
       target_due_at: input.dueAt ?? null,
-    })
+    }
+    let { data, error } = await ctx.client.rpc(
+      'pwm_admin_assign_complaint',
+      assignmentPayload,
+    )
+    // Older production databases expose the pre-deadline three-argument RPC.
+    // Keep assignment usable during migration rollout; the database still
+    // enforces authentication, role, ward scope, worker availability, and
+    // duplicate-task checks in either version.
+    if (error && /function|signature|schema cache|not found/i.test(error.message)) {
+      const legacyResult = await ctx.client.rpc('pwm_admin_assign_complaint', {
+        target_complaint_id: input.complaintId,
+        target_worker_id: input.workerId,
+        assignment_reason: input.reason.trim() || null,
+      })
+      data = legacyResult.data
+      error = legacyResult.error
+    }
     if (error) throw error
     return json({ taskId: data, complaintId: input.complaintId }, 201)
   } catch (error) {
