@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../context/useAuth.ts'
 import {
   assignWardAdminToWard,
@@ -69,6 +70,7 @@ type Section =
   | 'categories'
   | 'activity'
   | 'settings'
+  | 'qr_entry'
 
 const allSections: Array<{
   id: Section
@@ -76,6 +78,7 @@ const allSections: Array<{
   superAdminOnly?: boolean
 }> = [
   { id: 'overview', label: 'Overview' },
+  { id: 'qr_entry', label: 'QR bin entry' },
   { id: 'complaints', label: 'Complaints' },
   { id: 'wards', label: 'Ward Management' },
   { id: 'users', label: 'Ward Admin Management' },
@@ -1382,6 +1385,7 @@ function TableCard<T>({
 }
 
 export function AdminControlPanel() {
+  const navigate = useNavigate()
   const { profile } = useAuth()
   const isSuperAdmin = isSuperAdminRole(profile?.role)
   const assignedWardIds = useMemo(
@@ -1646,7 +1650,13 @@ export function AdminControlPanel() {
                   : 'text-mist hover:bg-panel-soft hover:text-ink'
               }`}
               key={item.id}
-              onClick={() => setSection(item.id)}
+              onClick={() => {
+                if (item.id === 'qr_entry') {
+                  navigate('/report')
+                } else {
+                  setSection(item.id)
+                }
+              }}
               type="button"
             >
               {item.label}

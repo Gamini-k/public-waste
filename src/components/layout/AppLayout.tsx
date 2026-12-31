@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion'
 import {
   Command,
-  QrCode,
   ShieldCheck,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -16,7 +15,6 @@ import { StatusBadge } from '../ui/StatusBadge.tsx'
 
 const navigation = [
   { to: '/admin/dashboard', label: 'Operations console', icon: ShieldCheck, end: false },
-  { to: '/report', label: 'QR bin entry', icon: QrCode, end: false },
 ]
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
