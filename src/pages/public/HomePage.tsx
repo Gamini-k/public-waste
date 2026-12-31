@@ -99,7 +99,7 @@ const workflow = [
 ]
 
 const impactPrinciples = [
-  'Ward-level accountability with PostgreSQL RLS isolation',
+  'Ward-level accountability with secure data isolation',
   'Real OpenStreetMap & Leaflet GPS coordinates — never simulated',
   'Transparent cleanliness rankings derived from live resolution metrics',
   'Bilingual Kannada & English municipal access with mobile PWA support',

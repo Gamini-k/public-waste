@@ -4,7 +4,7 @@ import {
   createManagedStaffAccount,
   type AdminWard,
 } from '../../../services/adminService.ts'
-import { getFriendlyWorkflowError } from '../../../services/authErrors.ts'
+import { normalizeAppError } from '../../../services/authErrors.ts'
 import { FormMessageBanner } from '../../forms/FormMessageBanner.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Card } from '../../ui/Card.tsx'
@@ -73,7 +73,7 @@ export function CreateStaffAccountCard({
       setEmployeeNumber('')
       onCreated()
     } catch (err) {
-      setError(getFriendlyWorkflowError(err))
+      setError(normalizeAppError(err))
     } finally {
       setBusy(false)
     }
@@ -138,6 +138,7 @@ export function CreateStaffAccountCard({
               value: w.id,
             })),
           ]}
+          required
           value={wardId}
         />
         {effectiveRole === 'worker' && (
@@ -146,6 +147,7 @@ export function CreateStaffAccountCard({
             maxLength={64}
             onChange={(e) => setEmployeeNumber(e.currentTarget.value)}
             placeholder="e.g. W-204"
+            required
             value={employeeNumber}
           />
         )}
@@ -154,6 +156,7 @@ export function CreateStaffAccountCard({
           maxLength={160}
           onChange={(e) => setFullName(e.currentTarget.value)}
           placeholder="Staff full name"
+          required
           value={fullName}
         />
         <TextField
@@ -161,6 +164,8 @@ export function CreateStaffAccountCard({
           maxLength={320}
           onChange={(e) => setEmail(e.currentTarget.value)}
           placeholder="staff@municipality.gov"
+          autoComplete="off"
+          required
           type="email"
           value={email}
         />
@@ -169,6 +174,8 @@ export function CreateStaffAccountCard({
           maxLength={72}
           onChange={(e) => setPassword(e.currentTarget.value)}
           placeholder="At least 8 characters"
+          autoComplete="new-password"
+          required
           type={passwordVisible ? 'text' : 'password'}
           value={password}
         />
@@ -177,6 +184,8 @@ export function CreateStaffAccountCard({
           maxLength={72}
           onChange={(e) => setConfirmPassword(e.currentTarget.value)}
           placeholder="Enter the initial password again"
+          autoComplete="new-password"
+          required
           type={passwordVisible ? 'text' : 'password'}
           value={confirmPassword}
         />
@@ -185,6 +194,7 @@ export function CreateStaffAccountCard({
           maxLength={32}
           onChange={(e) => setPhone(e.currentTarget.value)}
           placeholder="+91 98765 43210"
+          required
           type="tel"
           value={phone}
         />
@@ -193,6 +203,7 @@ export function CreateStaffAccountCard({
           maxLength={500}
           onChange={(e) => setAddress(e.currentTarget.value)}
           placeholder="Ward office or depot address"
+          required
           value={address}
         />
       </div>
@@ -203,11 +214,22 @@ export function CreateStaffAccountCard({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-muted text-xs">
-          Requires deployed <code>create-staff-account</code> Edge Function and Supabase{' '}
-          <code>SUPABASE_SERVICE_ROLE_KEY</code> secret.
-        </span>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="text-muted text-xs" aria-live="polite">
+          {(() => {
+            const missing = [
+              !wardId && 'assigned ward',
+              !fullName.trim() && 'full name',
+              !email.trim() && 'login email',
+              !phone.trim() && 'phone',
+              !address.trim() && 'office / base address',
+              effectiveRole === 'worker' && !employeeNumber.trim() && 'employee number',
+              password.length < 8 && 'password (8+ characters)',
+              password !== confirmPassword && 'matching confirmation',
+            ].filter(Boolean)
+            return missing.length ? `Still needed: ${missing.join(', ')}.` : 'All required fields are complete.'
+          })()}
+        </div>
         <Button
           disabled={
             !fullName.trim() ||

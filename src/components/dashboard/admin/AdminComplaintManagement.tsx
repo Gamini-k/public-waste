@@ -1241,6 +1241,15 @@ export function AdminComplaintManagement() {
           </button>
         ),
       },
+      {
+        key: 'address',
+        header: 'Address',
+        cell: (row) => (
+          <span className="text-muted block max-w-56 truncate" title={row.address ?? ''}>
+            {row.address ?? 'Not provided'}
+          </span>
+        ),
+      },
       { key: 'category', header: 'Category', cell: (row) => row.category_name },
       {
         key: 'ward',

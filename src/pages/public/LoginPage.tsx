@@ -200,7 +200,7 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
           </div>
 
           <p className="text-muted text-center text-xs leading-5">
-            Protected by Supabase Authentication, PostgreSQL Row Level Security (RLS), and
+            Protected by secure authentication and server-side permissions.
             server-side role verification.{' '}
             <Link className="text-neon hover:underline" to="/forgot-password">
               Reset password
@@ -301,7 +301,7 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
           Sign in via {currentMeta!.label}
         </Button>
         <p className="text-muted text-center text-xs leading-5">
-          Authentication and ward permissions are verified server-side by Supabase RLS.
+            Authentication and ward permissions are verified server-side.
         </p>
         {activePortal === 'citizen' && (
           <p className="text-mist text-center text-sm">

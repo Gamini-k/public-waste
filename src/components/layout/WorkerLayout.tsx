@@ -90,8 +90,7 @@ export function WorkerLayout() {
       openLabel="Open worker navigation"
       pageFooter={
         <footer className="border-line text-muted mt-12 border-t pt-5 text-[0.68rem]">
-          Worker access is restricted by role, ward assignment, task ownership, and
-          Supabase RLS.
+          Your assigned field work and collection tasks.
         </footer>
       }
       renderNavigation={(onNavigate) => <Navigation onNavigate={onNavigate} />}

@@ -932,9 +932,8 @@ export function AdminSmartBinsModule({
           <p className="text-muted mt-1 leading-5">
             Hardware gateways (ESP32 / ultrasonic fill sensors) can POST JSON{' '}
             <code>{`{ binCode, fillLevelPercent, batteryPercent, temperatureC, sensorStatus }`}</code>{' '}
-            to the <code>iot-bin-telemetry</code> Edge Function with header{' '}
-            <code>x-iot-device-key</code> matching your <code>IOT_INGEST_SECRET</code>{' '}
-            Supabase secret. Include a registered <code>deviceId</code> when available.
+            from the registered bin gateway. Include the bin code and device ID when
+            available so telemetry can be matched to the correct collection point.
             Bins with &ge;85% fill trigger automatic ward admin alerts. Until a gateway
             posts data, the dashboard displays no telemetry.
           </p>

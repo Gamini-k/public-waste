@@ -289,7 +289,7 @@ function PublicFooter() {
           <p>© {new Date().getFullYear()} CleanCity Municipal Waste Management System.</p>
           <p className="inline-flex items-center gap-1.5">
             <Sprout aria-hidden="true" className="text-neon" size={14} />
-            Ward-wise · GPS-enabled · RLS secured
+            Ward-wise · GPS-enabled · secure services
           </p>
         </div>
       </div>

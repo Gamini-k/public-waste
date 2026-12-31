@@ -1,14 +1,11 @@
 import { motion } from 'framer-motion'
 import {
-  ArrowUpRight,
   Command,
-  LayoutDashboard,
-  Palette,
   QrCode,
   ShieldCheck,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { SignOutButton } from '../auth/SignOutButton.tsx'
 import { NotificationBell } from '../common/NotificationBell.tsx'
 import { PortalDrawerShell } from '../common/PortalDrawerShell.tsx'
@@ -20,8 +17,6 @@ import { StatusBadge } from '../ui/StatusBadge.tsx'
 const navigation = [
   { to: '/admin/dashboard', label: 'Operations console', icon: ShieldCheck, end: false },
   { to: '/report', label: 'QR bin entry', icon: QrCode, end: false },
-  { to: '/system', label: 'Design system', icon: Palette, end: false },
-  { to: '/', label: 'Public portal', icon: LayoutDashboard, end: true },
 ]
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -60,11 +55,6 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
                 strokeWidth={1.8}
               />
               {label}
-              {to === '/system' && (
-                <span className="border-line-bright text-muted ml-auto rounded-md border px-1.5 py-0.5 text-[0.58rem] tracking-wide">
-                  UI
-                </span>
-              )}
             </>
           )}
         </NavLink>
@@ -100,13 +90,6 @@ export function AppLayout() {
             <span className="hidden sm:inline">{roleLabel}</span>
             <span className="sm:hidden">Active</span>
           </StatusBadge>
-          <Link
-            aria-label="Open design system"
-            className="border-line text-mist hover:border-neon/30 hover:text-neon hidden size-9 items-center justify-center rounded-xl border transition sm:flex"
-            to="/system"
-          >
-            <ArrowUpRight aria-hidden="true" size={16} />
-          </Link>
         </>
       }
       headerBreadcrumb={
@@ -126,7 +109,6 @@ export function AppLayout() {
       pageFooter={
         <footer className="border-line text-muted mt-12 flex flex-col gap-2 border-t pt-5 text-[0.68rem] sm:flex-row sm:items-center sm:justify-between">
           <p>© CleanCity · Municipal Public Waste Management Platform</p>
-          <p>Ward isolation and role permissions are enforced by Supabase RLS.</p>
         </footer>
       }
       renderNavigation={(onNavigate) => <NavigationLinks onNavigate={onNavigate} />}
@@ -137,9 +119,6 @@ export function AppLayout() {
               <Command aria-hidden="true" className="text-neon" size={15} />
               <span className="text-ink text-xs font-semibold">{roleLabel}</span>
             </div>
-            <p className="text-muted mt-2 text-xs leading-5">
-              Management actions and ward isolation are enforced by Supabase RLS policies.
-            </p>
           </div>
           <p className="text-muted mt-5 px-1 text-[0.65rem]">
             CLEAN CITY / MUNICIPAL PLATFORM
