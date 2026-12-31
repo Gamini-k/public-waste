@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../context/useAuth.ts'
 import {
   assignWardAdminToWard,
@@ -1390,6 +1390,7 @@ function TableCard<T>({
 
 export function AdminControlPanel() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { profile } = useAuth()
   const isSuperAdmin = isSuperAdminRole(profile?.role)
   const assignedWardIds = useMemo(
@@ -1397,7 +1398,12 @@ export function AdminControlPanel() {
     [isSuperAdmin, profile?.assigned_ward_ids],
   )
 
-  const [section, setSection] = useState<Section>('overview')
+  const requestedSection = searchParams.get('section') as Section | null
+  const [section, setSection] = useState<Section>(() =>
+    requestedSection && allSections.some((item) => item.id === requestedSection)
+      ? requestedSection
+      : 'overview',
+  )
   const [revision, setRevision] = useState(0)
   const refresh = () => setRevision((value) => value + 1)
 

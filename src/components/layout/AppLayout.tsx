@@ -1,7 +1,14 @@
 import { motion } from 'framer-motion'
 import {
   Command,
+  BarChart3,
+  FileText,
+  History,
+  MapPinned,
+  QrCode,
   ShieldCheck,
+  Settings,
+  Users,
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
@@ -15,6 +22,19 @@ import { StatusBadge } from '../ui/StatusBadge.tsx'
 
 const navigation = [
   { to: '/admin/dashboard', label: 'Operations console', icon: ShieldCheck, end: false },
+]
+
+const administrationNavigation = [
+  { section: 'overview', label: 'Overview', icon: ShieldCheck },
+  { section: 'qr_entry', label: 'QR Bin Entry', icon: QrCode },
+  { section: 'complaints', label: 'Complaints', icon: FileText },
+  { section: 'wards', label: 'Ward Management', icon: MapPinned },
+  { section: 'users', label: 'Ward Admin Management', icon: Users },
+  { section: 'workers', label: 'Workers', icon: Users },
+  { section: 'live_map', label: 'GPS & Location Monitoring', icon: MapPinned },
+  { section: 'analytics', label: 'Analytics & Reports', icon: BarChart3 },
+  { section: 'activity', label: 'Activity Logs', icon: History },
+  { section: 'settings', label: 'Settings', icon: Settings },
 ]
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -57,6 +77,22 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
           )}
         </NavLink>
       ))}
+      <p className="text-muted px-3 pt-5 pb-2 text-[0.62rem] font-bold tracking-[0.18em] uppercase">
+        Administration menu
+      </p>
+      <div className="grid gap-1">
+        {administrationNavigation.map(({ section, label, icon: Icon }) => (
+          <NavLink
+            key={section}
+            to={`/admin/dashboard?section=${section}`}
+            className="text-mist hover:bg-panel-soft hover:text-ink flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition"
+            onClick={onNavigate}
+          >
+            <Icon aria-hidden="true" className="text-muted" size={16} strokeWidth={1.8} />
+            {label}
+          </NavLink>
+        ))}
+      </div>
     </nav>
   )
 }
