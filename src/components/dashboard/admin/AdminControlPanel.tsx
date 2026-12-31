@@ -1625,23 +1625,28 @@ export function AdminControlPanel() {
         </Card>
       )}
 
-      <div className="border-line bg-panel flex gap-1.5 overflow-x-auto rounded-2xl border p-2">
-        {visibleSections.map((item) => (
-          <button
-            className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-              section === item.id
-                ? 'bg-neon text-void shadow-sm'
-                : 'text-mist hover:bg-panel-soft hover:text-ink'
-            }`}
-            key={item.id}
-            onClick={() => setSection(item.id)}
-            type="button"
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <nav
+          aria-label="Admin sections"
+          className="border-line bg-panel grid gap-1 rounded-2xl border p-2 lg:sticky lg:top-24"
+        >
+          {visibleSections.map((item) => (
+            <button
+              className={`w-full rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition sm:text-sm ${
+                section === item.id
+                  ? 'bg-neon text-void shadow-sm'
+                  : 'text-mist hover:bg-panel-soft hover:text-ink'
+              }`}
+              key={item.id}
+              onClick={() => setSection(item.id)}
+              type="button"
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0">{content}</div>
       </div>
-      {content}
     </div>
   )
 }
