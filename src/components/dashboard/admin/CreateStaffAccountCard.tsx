@@ -49,6 +49,20 @@ export function CreateStaffAccountCard({
   async function handleCreate() {
     setError(null)
     setSuccessMessage(null)
+    const missing = [
+      !wardId && 'assigned ward',
+      !fullName.trim() && 'full name',
+      !email.trim() && 'login email',
+      !phone.trim() && 'phone',
+      !address.trim() && 'office / base address',
+      effectiveRole === 'worker' && !employeeNumber.trim() && 'employee number',
+      password.length < 8 && 'password (8+ characters)',
+      password !== confirmPassword && 'matching password confirmation',
+    ].filter(Boolean)
+    if (missing.length) {
+      setError(`Complete these required fields: ${missing.join(', ')}.`)
+      return
+    }
     setBusy(true)
     try {
       const result = await createManagedStaffAccount({
@@ -232,14 +246,7 @@ export function CreateStaffAccountCard({
         </div>
         <Button
           disabled={
-            !fullName.trim() ||
-            !email.trim() ||
-            !phone.trim() ||
-            !address.trim() ||
-            password.length < 8 ||
-            password !== confirmPassword ||
-            !wardId ||
-            (effectiveRole === 'worker' && !employeeNumber.trim())
+            busy
           }
           leadingIcon={<UserPlus aria-hidden="true" size={16} />}
           loading={busy}

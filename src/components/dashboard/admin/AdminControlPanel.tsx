@@ -823,6 +823,15 @@ function CollectionModule({
   async function save() {
     setError(null)
     setNotice(null)
+    const missing = [
+      !wardId && 'ward',
+      !categoryId && 'waste category',
+      !date && 'collection date',
+    ].filter(Boolean)
+    if (missing.length) {
+      setError(`Complete these required fields: ${missing.join(', ')}.`)
+      return
+    }
     const wasEditing = Boolean(editingScheduleId)
     const assignsWorker = Boolean(assignedWorkerId)
     try {
@@ -1041,6 +1050,7 @@ function CollectionModule({
                 value: ward.id,
               })),
             ]}
+            required
             value={wardId}
           />
           <SelectField
@@ -1053,6 +1063,7 @@ function CollectionModule({
                 value: category.id,
               })),
             ]}
+            required
             value={categoryId}
           />
           <SelectField
@@ -1077,6 +1088,7 @@ function CollectionModule({
           <TextField
             label="Date"
             onChange={(e) => setDate(e.currentTarget.value)}
+            required
             type="date"
             value={date}
           />
@@ -1137,7 +1149,6 @@ function CollectionModule({
         )}
         <Button
           className="mt-4"
-          disabled={!wardId || !categoryId || !date}
           onClick={() => void save()}
         >
           {editingScheduleId ? 'Save schedule changes' : 'Create schedule'}
