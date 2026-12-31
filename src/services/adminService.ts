@@ -721,22 +721,8 @@ export async function saveAdminWard(input: {
   const query = parsed.id
     ? client.from('wards').update(payload).eq('id', parsed.id).select('id').single()
     : client.from('wards').insert(payload).select('id').single()
-  const { data: savedWard, error } = await query
+  const { error } = await query
   assertError(error)
-
-  if (savedWard?.id) {
-    const { error: boundaryErr } = await client.from('ward_boundaries').upsert(
-      {
-        ward_id: savedWard.id as string,
-        boundary_geojson: payload.boundary_geojson,
-        center_lat: payload.center_lat,
-        center_lng: payload.center_lng,
-        radius_meters: payload.radius_meters,
-      },
-      { onConflict: 'ward_id' },
-    )
-    assertError(boundaryErr)
-  }
 }
 
 export async function setSuperAdminWardActive(

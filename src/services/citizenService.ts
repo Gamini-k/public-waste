@@ -964,9 +964,7 @@ export async function getCitizenComplaintDetail(
       .eq('complaint_id', complaint.id)
       .eq('citizen_id', userId)
       .maybeSingle(),
-    client.rpc('pwm_get_citizen_collection_records', {
-      target_complaint_id: complaint.id,
-    }),
+    loadCitizenCollectionRecords(client, complaint.id),
     client
       .from('waste_categories')
       .select('id, name')
@@ -1054,6 +1052,34 @@ export async function getCitizenComplaintDetail(
     evidenceWarnings: imageWarnings,
     detailWarnings,
   }
+}
+
+async function loadCitizenCollectionRecords(
+  client: ReturnType<typeof getSupabaseClient>,
+  complaintId: string,
+) {
+  const rpcResult = await client.rpc('pwm_get_citizen_collection_records', {
+    target_complaint_id: complaintId,
+  })
+  if (!rpcResult.error || !/function|rpc|schema cache|not found/i.test(rpcResult.error.message)) {
+    return rpcResult
+  }
+
+  const tasksResult = await client
+    .from('collection_tasks')
+    .select('id')
+    .eq('complaint_id', complaintId)
+  if (tasksResult.error) return tasksResult
+  const taskIds = (tasksResult.data ?? []).map((task) => task.id)
+  if (!taskIds.length) return { data: [], error: null }
+
+  return client
+    .from('collection_records')
+    .select(
+      'id, waste_quantity, quantity_unit, collection_remarks, before_image_path, after_image_path, created_at',
+    )
+    .in('task_id', taskIds)
+    .order('created_at', { ascending: true })
 }
 
 export async function listCitizenFeedback(userId: string): Promise<FeedbackRecord[]> {

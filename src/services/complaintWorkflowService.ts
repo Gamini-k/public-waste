@@ -519,7 +519,7 @@ export async function searchAdminWorkerCandidates(
     .select('id, full_name, email')
     .in('role', ['citizen', 'worker'])
     .eq('account_status', 'active')
-    .or(`full_name.ilike."%${escapedTerm}%",email.ilike."%${escapedTerm}%"`)
+    .or(`full_name.ilike.%${escapedTerm}%,email.ilike.%${escapedTerm}%`)
     .order('full_name', { ascending: true })
     .limit(50)
   assertNoError(profilesError)
