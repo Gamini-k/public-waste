@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
+import { useAuth } from '../../../context/useAuth.ts'
 import {
   assignAdminComplaint,
   cancelAdminAssignment,
@@ -257,10 +258,12 @@ function AdminComplaintDetailPanel({
   detail,
   lookups,
   onChanged,
+  isSuperAdmin,
 }: {
   detail: AdminComplaintDetail
   lookups: AdminLookups
   onChanged: () => void
+  isSuperAdmin: boolean
 }) {
   const [reviewReason, setReviewReason] = useState('')
   const [assignmentReason, setAssignmentReason] = useState('')
@@ -290,7 +293,9 @@ function AdminComplaintDetailPanel({
       ? latestAssignmentEvent
       : null
   const availableWorkers = lookups.workers.filter(
-    (worker) => worker.availability_status === 'available',
+    (worker) =>
+      worker.availability_status === 'available' &&
+      (isSuperAdmin || worker.ward_id === complaint.ward_id),
   )
 
   const runAction = useCallback(
@@ -1050,6 +1055,8 @@ function EvidenceLink({ label, url }: { label: string; url: string | null }) {
 }
 
 export function AdminComplaintManagement() {
+  const { profile } = useAuth()
+  const isSuperAdmin = profile?.role === 'super_admin' || profile?.role === 'admin'
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [status, setStatus] = useState<WorkflowStatus | 'all'>('all')
@@ -1562,6 +1569,7 @@ export function AdminComplaintManagement() {
           ) : lookups ? (
             <AdminComplaintDetailPanel
               detail={currentDetail.detail}
+              isSuperAdmin={isSuperAdmin}
               key={`${currentDetail.detail.complaint.id}:${detailRevision}`}
               lookups={lookups}
               onChanged={refreshAfterAction}

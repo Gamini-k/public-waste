@@ -105,7 +105,11 @@ export function WardAdminDashboard({
                 ? data.assignedWards
                     .map((ward) => `Ward ${ward.ward_number} · ${ward.ward_name}`)
                     .join(' / ')
-                : 'Loading assigned wards…'}
+                : error
+                  ? 'Ward scope unavailable'
+                  : loading
+                    ? 'Loading assigned wards…'
+                    : 'No wards assigned'}
             </h2>
             <p className="text-muted mt-2 text-xs">
               Scope is resolved by the database from your Ward Admin assignment. No ward

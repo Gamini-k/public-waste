@@ -23,6 +23,10 @@ export function getFriendlyAuthError(error: unknown, action?: 'register'): strin
   if (code === 'pgrst202' || code === 'pgrst203') {
     return message.includes('pwm_admin_upsert_schedule')
       ? 'Supabase is missing the current schedule save function. Apply the latest collection-scheduling migration, then reload the dashboard.'
+      : message.includes('pwm_get_ward_admin_dashboard')
+        ? 'Supabase is missing required function pwm_get_ward_admin_dashboard. Apply migration 20261231120000_workflow_worker_assignment_hardening.sql, then reload the dashboard.'
+        : message.includes('pwm_get_assignable_workers')
+          ? 'Supabase is missing required function pwm_get_assignable_workers. Apply migration 20261231120000_workflow_worker_assignment_hardening.sql, then reload the page.'
       : 'Supabase is missing a required database function. Apply the latest project migrations, then reload the dashboard.'
   }
   if (code === 'pgrst204' || code === '42703' || code === '42p01') {
@@ -62,7 +66,8 @@ export function getFriendlyAuthError(error: unknown, action?: 'register'): strin
   }
   if (
     error instanceof Error &&
-    (error.message.startsWith('Your account profile') ||
+    (error.message.startsWith('Supabase is missing required function pwm_get_ward_admin_dashboard') ||
+      error.message.startsWith('Your account profile') ||
       error.message.startsWith('Invalid input'))
   ) {
     return error.message
@@ -129,6 +134,18 @@ export function getFriendlyWorkflowError(error: unknown): string {
   if (code === 'PGRST202' || code === 'PGRST203') {
     if (message.includes('pwm_admin_upsert_schedule')) {
       return 'Supabase is missing the current schedule save function. Apply the latest collection-scheduling migration, then reload the dashboard.'
+    }
+    if (
+      message.includes('pwm_admin_assign_complaint') ||
+      message.includes('pwm_admin_reassign_complaint')
+    ) {
+      return 'Supabase is missing a complaint assignment function. Apply migration 20261217120700_complaint_lifecycle_enhancements.sql, then retry the assignment.'
+    }
+    if (message.includes('pwm_get_ward_admin_dashboard')) {
+      return 'Supabase is missing required function pwm_get_ward_admin_dashboard. Apply migration 20261231120000_workflow_worker_assignment_hardening.sql, then reload the dashboard.'
+    }
+    if (message.includes('pwm_get_assignable_workers')) {
+      return 'Supabase is missing required function pwm_get_assignable_workers. Apply migration 20261231120000_workflow_worker_assignment_hardening.sql, then reload the page.'
     }
     return 'Supabase is missing a required database function. Apply the latest project migrations, then reload the dashboard.'
   }

@@ -20,6 +20,22 @@ test('Phase 15 persists mapped schedule metadata and prevents worker slot confli
   assert.match(migration, /pwm_admin_upsert_schedule\(/)
 })
 
+test('citizen schedules fall back to base schedule fields when optional metadata is missing', () => {
+  const service = read('src/services/citizenService.ts')
+  const citizen = read('src/components/dashboard/citizen/CitizenSchedules.tsx')
+  const migration = read(
+    'supabase/migrations/20261231130000_repair_collection_schedule_metadata.sql',
+  )
+  assert.match(service, /missingMetadataColumn/)
+  assert.match(service, /schedule_status, vehicle_number, route_notes/)
+  assert.match(service, /detailsUnavailable/)
+  assert.match(citizen, /Apply the latest collection-scheduling\s+migration in Supabase/)
+  for (const field of ['collection_area', 'task_deadline', 'latitude', 'longitude']) {
+    assert.match(migration, new RegExp(`ADD COLUMN IF NOT EXISTS ${field}`))
+  }
+  assert.match(migration, /NOTIFY pgrst, 'reload schema'/)
+})
+
 test('collection schedule errors explain worker time conflicts and missing Supabase RPCs', () => {
   assert.match(
     getFriendlyWorkflowError({

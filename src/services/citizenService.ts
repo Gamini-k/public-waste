@@ -116,6 +116,7 @@ export interface CollectionSchedule {
   taskDeadline: string | null
   latitude: number | null
   longitude: number | null
+  detailsUnavailable?: boolean
 }
 
 export interface ComplaintDetail {
@@ -679,7 +680,7 @@ export async function lookupQrBin(codeOrToken: string): Promise<SmartBinRecord |
 export async function listCollectionSchedules(): Promise<CollectionSchedule[]> {
   const client = getSupabaseClient()
   const today = format(new Date(), 'yyyy-MM-dd')
-  const [schedules, categories, wards] = await Promise.all([
+  const [scheduleResult, categories, wards] = await Promise.all([
     client
       .from('collection_schedules')
       .select(
@@ -694,11 +695,36 @@ export async function listCollectionSchedules(): Promise<CollectionSchedule[]> {
     client.from('wards').select('id, ward_number, ward_name'),
   ])
 
-  assertQuerySucceeded(schedules.error)
+  let scheduleData: unknown = scheduleResult.data
+  let detailsUnavailable = false
+  const scheduleError = scheduleResult.error
+  const missingMetadataColumn =
+    scheduleError &&
+    ['PGRST204', '42703'].includes(scheduleError.code) &&
+    ['collection_area', 'task_deadline', 'latitude', 'longitude'].some((column) =>
+      scheduleError.message.includes(column),
+    )
+  if (missingMetadataColumn) {
+    const legacySchedules = await client
+      .from('collection_schedules')
+      .select(
+        'id, ward_id, category_id, scheduled_date, scheduled_time, schedule_status, vehicle_number, route_notes',
+      )
+      .eq('schedule_status', 'scheduled')
+      .gte('scheduled_date', today)
+      .order('scheduled_date', { ascending: true })
+      .order('scheduled_time', { ascending: true })
+      .limit(200)
+    assertQuerySucceeded(legacySchedules.error)
+    scheduleData = legacySchedules.data
+    detailsUnavailable = true
+  } else {
+    assertQuerySucceeded(scheduleError)
+  }
   assertQuerySucceeded(categories.error)
   assertQuerySucceeded(wards.error)
 
-  const scheduleRows = z.array(scheduleSchema).parse(schedules.data)
+  const scheduleRows = z.array(scheduleSchema).parse(scheduleData)
   const categoryRows = z
     .array(categorySchema.pick({ id: true, name: true }))
     .parse(categories.data)
@@ -730,6 +756,7 @@ export async function listCollectionSchedules(): Promise<CollectionSchedule[]> {
         taskDeadline: schedule.task_deadline,
         latitude: schedule.latitude,
         longitude: schedule.longitude,
+        detailsUnavailable,
       },
     ]
   })
@@ -1176,15 +1203,7 @@ export async function getNotificationPreferences(
     schedule_updates: true,
     system_alerts: true,
   }
-  const { data: created, error: createError } = await client
-    .from('notification_preferences')
-    .upsert(defaults, { onConflict: 'user_id' })
-    .select(
-      'user_id, complaint_updates, task_assignments, schedule_updates, system_alerts',
-    )
-    .single()
-  assertQuerySucceeded(createError)
-  return notificationPreferencesSchema.parse(created)
+  return defaults
 }
 
 export async function updateNotificationPreferences(

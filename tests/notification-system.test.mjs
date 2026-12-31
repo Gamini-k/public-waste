@@ -36,3 +36,20 @@ test('Phase 16 provides notification history, unread actions, realtime refresh, 
   assert.match(bell, /Notification preferences/)
   assert.match(center, /Mark all as read/)
 })
+
+test('notification preference failures do not hide a successfully loaded notification history', () => {
+  const center = read('src/components/dashboard/citizen/CitizenNotifications.tsx')
+  const service = read('src/services/citizenService.ts')
+  assert.match(center, /Promise\.allSettled/)
+  assert.match(center, /notificationsResult\.status === 'rejected'/)
+  assert.match(center, /preferencesResult\.status === 'fulfilled'/)
+  assert.match(center, /Notification settings unavailable/)
+  assert.match(center, /Notification preferences could not be loaded:/)
+  const preferenceLoader = service.slice(
+    service.indexOf('export async function getNotificationPreferences'),
+    service.indexOf('export async function updateNotificationPreferences'),
+  )
+  assert.match(preferenceLoader, /if \(data\) return notificationPreferencesSchema\.parse\(data\)/)
+  assert.match(preferenceLoader, /return defaults/)
+  assert.doesNotMatch(preferenceLoader, /\.upsert\(/)
+})

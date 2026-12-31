@@ -42,21 +42,34 @@ export function CitizenNotifications({
 
   useEffect(() => {
     let active = true
-    void Promise.all([
+    void Promise.allSettled([
       listCitizenNotifications(userId),
       getNotificationPreferences(userId),
     ])
-      .then(([notifications, loadedPreferences]) => {
+      .then(([notificationsResult, preferencesResult]) => {
         if (!active) return
-        setLoadState({ notifications, error: null })
-        setPreferences(loadedPreferences)
-        onUnreadCountChange(
-          notifications.filter((notification) => !notification.is_read).length,
-        )
-      })
-      .catch((error: unknown) => {
-        if (active)
-          setLoadState({ notifications: [], error: getFriendlyAuthError(error) })
+        if (notificationsResult.status === 'rejected') {
+          setLoadState({
+            notifications: [],
+            error: getFriendlyAuthError(notificationsResult.reason),
+          })
+        } else {
+          const notifications = notificationsResult.value
+          setLoadState({ notifications, error: null })
+          onUnreadCountChange(
+            notifications.filter((notification) => !notification.is_read).length,
+          )
+        }
+
+        if (preferencesResult.status === 'fulfilled') {
+          setPreferences(preferencesResult.value)
+          setRequestError(null)
+        } else {
+          setPreferences(null)
+          setRequestError(
+            `Notification preferences could not be loaded: ${getFriendlyAuthError(preferencesResult.reason)}`,
+          )
+        }
       })
     return () => {
       active = false
@@ -156,7 +169,13 @@ export function CitizenNotifications({
 
   return (
     <div className="grid gap-4">
-      {requestError && <ErrorState description={requestError} />}
+      {requestError && (
+        <ErrorState
+          description={requestError}
+          onRetry={() => setRevision((value) => value + 1)}
+          title="Notification settings unavailable"
+        />
+      )}
       {preferences && (
         <Card>
           <div className="flex flex-wrap items-start justify-between gap-3">

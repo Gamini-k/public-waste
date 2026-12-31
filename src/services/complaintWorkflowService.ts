@@ -468,43 +468,78 @@ export async function getAdminLookups(): Promise<AdminLookups> {
       .eq('active', true)
       .order('name', { ascending: true }),
     client.from('wards').select('id, ward_number, ward_name').order('ward_number'),
-    client
-      .from('workers')
-      .select('id, profile_id, employee_number, ward_id, availability_status')
-      .order('employee_number'),
+    client.rpc('pwm_get_assignable_workers', { target_ward_id: null }),
   ])
-  for (const result of [categoriesResult, wardsResult, workersResult]) {
-    assertNoError(result.error)
-  }
+  assertNoError(categoriesResult.error)
+  assertNoError(wardsResult.error)
 
   const categories = z.array(categorySchema).parse(categoriesResult.data)
   const wards = z.array(wardSchema).parse(wardsResult.data)
-  const workers = z.array(workerSchema).parse(workersResult.data)
-  const profileIds = workers.map((worker) => worker.profile_id)
-  const profilesResult = profileIds.length
-    ? await client
-        .from('profiles')
-        .select('id, full_name, email')
-        .in('id', profileIds)
-        .eq('role', 'worker')
-        .eq('account_status', 'active')
-    : { data: [], error: null }
-  assertNoError(profilesResult.error)
-  const profiles = z.array(profileSchema).parse(profilesResult.data)
-  const profilesById = new Map(profiles.map((profile) => [profile.id, profile]))
+  const assignableWorkerSchema = z.object({
+    id: uuidSchema,
+    profile_id: uuidSchema,
+    employee_number: z.string(),
+    ward_id: uuidSchema.nullable().optional().default(null),
+    availability_status: z.enum(['available', 'unavailable', 'on_leave']),
+    full_name: z.string().nullable(),
+    email: z.string().email(),
+  })
+  let workerRows: z.infer<typeof assignableWorkerSchema>[]
+  if (!workersResult.error) {
+    workerRows = z.array(assignableWorkerSchema).parse(workersResult.data)
+  } else if (
+    workersResult.error.code === 'PGRST202' &&
+    workersResult.error.message.includes('pwm_get_assignable_workers')
+  ) {
+    const { data: rawWorkers, error: workerError } = await client
+      .from('workers')
+      .select('id, profile_id, employee_number, ward_id, availability_status')
+      .order('employee_number')
+    assertNoError(workerError)
+    const workers = z.array(workerSchema).parse(rawWorkers)
+    const profileIds = [...new Set(workers.map((worker) => worker.profile_id))]
+    const { data: rawProfiles, error: profileError } = profileIds.length
+      ? await client
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', profileIds)
+          .eq('role', 'worker')
+          .eq('account_status', 'active')
+      : { data: [], error: null }
+    assertNoError(profileError)
+    const profiles = z.array(profileSchema).parse(rawProfiles)
+    const profilesById = new Map(profiles.map((profile) => [profile.id, profile]))
+    workerRows = workers.flatMap((worker) => {
+      const profile = profilesById.get(worker.profile_id)
+      return profile
+        ? [
+            {
+              ...worker,
+              full_name: profile.full_name,
+              email: profile.email,
+            },
+          ]
+        : []
+    })
+  } else {
+    assertNoError(workersResult.error)
+    workerRows = []
+  }
+
+  const uniqueWorkers = new Map<string, z.infer<typeof assignableWorkerSchema>>()
+  for (const worker of workerRows) {
+    if (!uniqueWorkers.has(worker.id)) uniqueWorkers.set(worker.id, worker)
+  }
   return {
     categories,
     wards,
-    workers: workers
-      .filter((worker) => profilesById.has(worker.profile_id))
-      .map((worker) => ({
-        id: worker.id,
-        employee_number: worker.employee_number,
-        full_name:
-          profilesById.get(worker.profile_id)?.full_name ?? worker.employee_number,
-        ward_id: worker.ward_id,
-        availability_status: worker.availability_status,
-      })),
+    workers: [...uniqueWorkers.values()].map((worker) => ({
+      id: worker.id,
+      employee_number: worker.employee_number,
+      full_name: worker.full_name ?? worker.employee_number,
+      ward_id: worker.ward_id,
+      availability_status: worker.availability_status,
+    })),
   }
 }
 
@@ -898,13 +933,27 @@ export async function assignAdminComplaint(input: {
       dueAt: z.string().nullable().optional(),
     })
     .parse(input)
-  const data = await invokeBackendFunction<{ taskId: string }>('assign-worker', {
-    complaintId: parsed.complaintId,
-    workerId: parsed.workerId,
-    reason: parsed.reason.trim(),
-    dueAt: parsed.dueAt ? new Date(parsed.dueAt).toISOString() : null,
+  const client = getSupabaseClient()
+  let { data, error } = await client.rpc('pwm_admin_assign_complaint', {
+    target_complaint_id: parsed.complaintId,
+    target_worker_id: parsed.workerId,
+    assignment_reason: parsed.reason.trim() || null,
+    target_due_at: parsed.dueAt ? new Date(parsed.dueAt).toISOString() : null,
   })
-  return uuidSchema.parse(data.taskId)
+  if (
+    error?.code === 'PGRST202' &&
+    error.message.includes('pwm_admin_assign_complaint')
+  ) {
+    const legacyResult = await client.rpc('pwm_admin_assign_complaint', {
+      target_complaint_id: parsed.complaintId,
+      target_worker_id: parsed.workerId,
+      assignment_reason: parsed.reason.trim() || null,
+    })
+    data = legacyResult.data
+    error = legacyResult.error
+  }
+  assertNoError(error)
+  return uuidSchema.parse(data)
 }
 
 export async function reassignAdminComplaint(input: {
@@ -921,14 +970,14 @@ export async function reassignAdminComplaint(input: {
       dueAt: z.string().nullable().optional(),
     })
     .parse(input)
-  const data = await invokeBackendFunction<{ taskId: string }>('assign-worker', {
-    complaintId: parsed.complaintId,
-    workerId: parsed.workerId,
-    reason: parsed.reason,
-    dueAt: parsed.dueAt ? new Date(parsed.dueAt).toISOString() : null,
-    reassign: true,
+  const { data, error } = await getSupabaseClient().rpc('pwm_admin_reassign_complaint', {
+    target_complaint_id: parsed.complaintId,
+    next_worker_id: parsed.workerId,
+    reassign_reason: parsed.reason,
+    next_due_at: parsed.dueAt ? new Date(parsed.dueAt).toISOString() : null,
   })
-  return uuidSchema.parse(data.taskId)
+  assertNoError(error)
+  return uuidSchema.parse(data)
 }
 
 export async function setAdminComplaintDeadline(input: {

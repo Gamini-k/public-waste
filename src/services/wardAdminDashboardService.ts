@@ -105,7 +105,17 @@ export async function getWardAdminDashboard(
     from_date: dates.fromDate,
     to_date: dates.toDate,
   })
-  if (error) throw error
+  if (error) {
+    if (
+      ['PGRST202', 'PGRST203'].includes(error.code) &&
+      error.message.includes('pwm_get_ward_admin_dashboard')
+    ) {
+      throw new Error(
+        'Supabase is missing required function pwm_get_ward_admin_dashboard(date, date). Apply pending project migrations, then reload the dashboard.',
+      )
+    }
+    throw error
+  }
 
   const raw = z
     .object({

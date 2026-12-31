@@ -52,3 +52,13 @@ test('Phase 12 dashboard validates scoped data and exposes required local operat
     assert.match(dashboard, new RegExp(feature))
   assert.match(dashboard, /Scope is resolved by the database/)
 })
+
+test('missing Ward Admin dashboard RPC reports its exact function and stops the ward-scope loading label', () => {
+  assert.match(service, /pwm_get_ward_admin_dashboard\(date, date\)/)
+  assert.match(service, /Apply pending project migrations/)
+  assert.match(dashboard, /error\s*\?\s*'Ward scope unavailable'/)
+  assert.match(
+    migration,
+    /CREATE OR REPLACE FUNCTION public\.pwm_get_ward_admin_dashboard/,
+  )
+})
