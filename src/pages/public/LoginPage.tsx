@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import {
   ArrowLeft,
   ArrowRight,
+  Building2,
   Check,
   ClipboardList,
   Eye,
@@ -46,6 +47,7 @@ interface LoginRouteState {
 
 const portalIcons: Record<LoginPortal, typeof ShieldCheck> = {
   admin: ShieldCheck,
+  'ward-admin': Building2,
   citizen: ClipboardList,
   worker: Truck,
 }
@@ -63,7 +65,10 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
   const queryPortal = searchParams.get('portal')
   const activePortal: LoginPortal | null =
     fixedPortal ??
-    (queryPortal === 'admin' || queryPortal === 'citizen' || queryPortal === 'worker'
+    (queryPortal === 'admin' ||
+    queryPortal === 'ward-admin' ||
+    queryPortal === 'citizen' ||
+    queryPortal === 'worker'
       ? queryPortal
       : null)
 
@@ -108,7 +113,9 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
           ? 'Admin'
           : userProfile.role === 'worker'
             ? 'Worker'
-            : 'Citizen'
+            : userProfile.role === 'ward_admin'
+              ? 'Ward Admin'
+              : 'Citizen'
         setRequestError(
           `This account has the ${userProfile.role.replace('_', ' ')} role and must sign in through the ${rolePortal} portal.`,
         )
@@ -125,7 +132,7 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
     return (
       <AuthPageShell
         description="Select your municipal portal below. After authentication, CleanCity automatically redirects you based on your database-verified role and ward permissions."
-        eyebrow="THREE ROLE-VERIFIED LOGIN PORTALS"
+        eyebrow="FOUR ROLE-VERIFIED LOGIN PORTALS"
         title="Sign in to CleanCity"
         wide
       >
@@ -136,8 +143,8 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
             </AuthMessage>
           )}
 
-          <div className="grid gap-4 md:grid-cols-3">
-            {(['admin', 'citizen', 'worker'] as const).map((portalKey) => {
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {(['admin', 'ward-admin', 'citizen', 'worker'] as const).map((portalKey) => {
               const card = PORTAL_CARDS[portalKey]
               const Icon = portalIcons[portalKey]
               return (
@@ -210,8 +217,8 @@ export function LoginPage({ fixedPortal }: { fixedPortal?: LoginPortal }) {
       eyebrow={currentMeta!.eyebrow}
       title={currentMeta!.label}
     >
-      <div className="mb-6 grid grid-cols-3 gap-2">
-        {(['admin', 'citizen', 'worker'] as const).map((portalKey) => {
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(['admin', 'ward-admin', 'citizen', 'worker'] as const).map((portalKey) => {
           const item = PORTAL_CARDS[portalKey]
           const Icon = portalIcons[portalKey]
           const selected = activePortal === portalKey

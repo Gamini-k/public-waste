@@ -15,10 +15,11 @@ import {
 const root = process.cwd()
 const read = (relativePath) => readFileSync(join(root, relativePath), 'utf8')
 
-test('three dedicated login portals enforce strict portal-to-role matching', () => {
+test('four dedicated login portals enforce strict portal-to-role matching', () => {
   assert.equal(PORTAL_CARDS.admin.path, '/login/admin')
   assert.equal(PORTAL_CARDS.citizen.path, '/login/citizen')
   assert.equal(PORTAL_CARDS.worker.path, '/login/worker')
+  assert.equal(PORTAL_CARDS['ward-admin'].path, '/login/ward-admin')
 
   // Admin portal accepts super_admin, ward_admin, legacy admin; blocks citizen and worker
   assert.equal(matchesPortal('admin', 'super_admin'), true)
@@ -26,6 +27,13 @@ test('three dedicated login portals enforce strict portal-to-role matching', () 
   assert.equal(matchesPortal('admin', 'admin'), true)
   assert.equal(matchesPortal('admin', 'citizen'), false)
   assert.equal(matchesPortal('admin', 'worker'), false)
+
+  // Ward Admin portal accepts only ward_admin
+  assert.equal(matchesPortal('ward-admin', 'ward_admin'), true)
+  assert.equal(matchesPortal('ward-admin', 'super_admin'), false)
+  assert.equal(matchesPortal('ward-admin', 'admin'), false)
+  assert.equal(matchesPortal('ward-admin', 'citizen'), false)
+  assert.equal(matchesPortal('ward-admin', 'worker'), false)
 
   // Citizen portal accepts only citizen
   assert.equal(matchesPortal('citizen', 'citizen'), true)

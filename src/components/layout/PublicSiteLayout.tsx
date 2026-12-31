@@ -155,6 +155,13 @@ function PublicNavigation() {
               <Link
                 className="text-mist hover:bg-panel-soft hover:text-ink min-h-11 rounded-lg px-3 py-3 text-sm font-medium transition"
                 onClick={closeMenu}
+                to="/login/ward-admin"
+              >
+                Ward Admin Portal
+              </Link>
+              <Link
+                className="text-mist hover:bg-panel-soft hover:text-ink min-h-11 rounded-lg px-3 py-3 text-sm font-medium transition"
+                onClick={closeMenu}
                 to="/login/worker"
               >
                 {t('workerPortal')}
@@ -204,6 +211,12 @@ function PublicFooter() {
                   to="/login/admin"
                 >
                   {t('adminPortal')}
+                </Link>
+                <Link
+                  className="text-muted hover:text-neon w-fit text-sm transition"
+                  to="/login/ward-admin"
+                >
+                  Ward Admin Portal
                 </Link>
                 <Link
                   className="text-muted hover:text-neon w-fit text-sm transition"

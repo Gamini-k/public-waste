@@ -1,6 +1,6 @@
 import type { UserRole } from './waste.ts'
 
-export type LoginPortal = 'admin' | 'citizen' | 'worker'
+export type LoginPortal = 'admin' | 'ward-admin' | 'citizen' | 'worker'
 
 export type AccountStatus = 'active' | 'suspended' | 'disabled'
 

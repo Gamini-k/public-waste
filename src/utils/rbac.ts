@@ -1,6 +1,6 @@
 ﻿import { isAdminRole, isSuperAdminRole, type UserRole } from '../types/waste.ts'
 
-export type LoginPortal = 'admin' | 'citizen' | 'worker'
+export type LoginPortal = 'admin' | 'ward-admin' | 'citizen' | 'worker'
 
 export const SUPER_ADMIN_LOGIN_EMAIL = 'admin@cleancity.com'
 
@@ -35,6 +35,23 @@ export const PORTAL_CARDS: Record<LoginPortal, PortalCardDescriptor> = {
     ],
     path: '/login/admin',
     ctaLabel: 'Open Admin Login',
+  },
+  'ward-admin': {
+    portal: 'ward-admin',
+    label: 'Ward Admin Login',
+    eyebrow: 'WARD ADMIN PORTAL',
+    title: 'Ward Admin Portal',
+    badge: 'Assigned Wards Only',
+    description: 'Municipal operations access limited to your assigned wards only.',
+    notice:
+      'Restricted to active Ward Admin accounts. Access is limited to wards assigned by a Super Admin.',
+    highlights: [
+      'Manage complaints in assigned wards only',
+      'Coordinate local workers and collection schedules',
+      'Database-verified role and ward isolation',
+    ],
+    path: '/login/ward-admin',
+    ctaLabel: 'Open Ward Admin Login',
   },
   citizen: {
     portal: 'citizen',
@@ -80,6 +97,7 @@ export function getDashboardPath(role: UserRole): string {
 
 export function matchesPortal(portal: LoginPortal, role: UserRole): boolean {
   if (portal === 'admin') return isAdminRole(role)
+  if (portal === 'ward-admin') return role === 'ward_admin'
   if (portal === 'citizen') return role === 'citizen'
   return role === 'worker'
 }

@@ -107,9 +107,9 @@ const impactPrinciples = [
 
 const questions = [
   {
-    question: 'How do the three login portals work?',
+    question: 'How do the four login portals work?',
     answer:
-      'Select Admin Portal (Super Admin or Ward Admin), Citizen Portal (residents), or Worker Portal (administrator-provisioned field collectors). Each portal validates your authenticated database role.',
+      'Select Admin, Ward Admin, Citizen, or Worker Portal. Each portal validates your authenticated database role and ward permissions.',
   },
   {
     question: 'How are complaints matched to wards?',
@@ -196,13 +196,23 @@ export function HomePage() {
       >
         <div className="mx-auto max-w-[1440px]">
           <SectionHeading
-            description="Three dedicated, role-verified entry portals. Your database profile and ward assignment enforce strict access boundaries."
-            eyebrow="Three role portals"
+            description="Four dedicated, role-verified entry portals. Your database profile and ward assignment enforce strict access boundaries."
+            eyebrow="Four role portals"
             id="portals-title"
             title="Choose your municipal portal."
           />
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {[
+              {
+                title: 'Ward Admin Portal',
+                subtitle: 'Assigned Wards Only',
+                description:
+                  'Manage complaints, local workers, and schedules within wards assigned by a Super Admin.',
+                icon: ShieldCheck,
+                to: '/login/ward-admin',
+                cta: 'Ward Admin Login',
+                secondaryTo: null,
+              },
               {
                 title: t('adminPortal'),
                 subtitle: 'Super Admin & Ward Admin',

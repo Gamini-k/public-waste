@@ -82,6 +82,10 @@ function App() {
               <Route path="report" element={<QrReportEntryPage />} />
               <Route path="login" element={<LoginPage />} />
               <Route path="login/admin" element={<LoginPage fixedPortal="admin" />} />
+              <Route
+                path="login/ward-admin"
+                element={<LoginPage fixedPortal="ward-admin" />}
+              />
               <Route path="login/super-admin" element={<SuperAdminLoginPage />} />
               <Route path="login/citizen" element={<LoginPage fixedPortal="citizen" />} />
               <Route path="login/worker" element={<LoginPage fixedPortal="worker" />} />
