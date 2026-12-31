@@ -1661,10 +1661,10 @@ export function AdminControlPanel() {
         </Card>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="min-w-0">
         <nav
           aria-label="Admin sections"
-          className="border-line bg-panel grid gap-1 rounded-2xl border p-2 lg:sticky lg:top-24"
+          className="hidden"
         >
           {visibleSections.map((item) => (
             <button
