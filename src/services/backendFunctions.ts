@@ -46,7 +46,20 @@ export async function invokeBackendFunction<T>(
   body: Record<string, unknown>,
 ): Promise<T> {
   const { data, error } = await getSupabaseClient().functions.invoke(name, { body })
-  if (error) await throwFunctionError(error)
+  if (error) {
+    const rawMessage = error instanceof Error ? error.message.toLowerCase() : ''
+    const errorName = error instanceof Error ? error.name : ''
+    if (
+      errorName === 'FunctionsFetchError' ||
+      rawMessage.includes('failed to fetch') ||
+      rawMessage.includes('network')
+    ) {
+      throw new Error(
+        `The ${name} function is unavailable. Deploy it with Supabase CLI and try again.`,
+      )
+    }
+    await throwFunctionError(error)
+  }
   const envelope = data as FunctionEnvelope<T>
   if (!envelope?.ok) {
     throw new Error('The backend operation was rejected.')

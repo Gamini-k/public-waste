@@ -76,15 +76,12 @@ const allSections: Array<{
   superAdminOnly?: boolean
 }> = [
   { id: 'overview', label: 'Overview' },
-  { id: 'live_map', label: 'Live GPS & Routes' },
-  { id: 'smart_bins', label: 'Smart Bins & QR' },
   { id: 'complaints', label: 'Complaints' },
-  { id: 'wards', label: 'Wards & Boundaries' },
-  { id: 'users', label: 'Users & Ward Admins' },
+  { id: 'wards', label: 'Ward Management' },
+  { id: 'users', label: 'Ward Admin Management' },
   { id: 'workers', label: 'Workers' },
-  { id: 'collection', label: 'Schedules' },
+  { id: 'live_map', label: 'GPS & Location Monitoring' },
   { id: 'analytics', label: 'Analytics & Reports' },
-  { id: 'categories', label: 'Categories', superAdminOnly: true },
   { id: 'activity', label: 'Activity Logs' },
   { id: 'settings', label: 'Settings', superAdminOnly: true },
 ]

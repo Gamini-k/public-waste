@@ -58,7 +58,7 @@ export function getFriendlyAuthError(error: unknown, action?: 'register'): strin
     return 'Too many attempts. Wait a little while before trying again.'
   }
   if (message.includes('failed to fetch') || message.includes('network')) {
-    return 'We could not reach the authentication service. Check your connection and try again.'
+    return 'The account-creation function is unavailable. Deploy create-staff-account and try again.'
   }
   if (
     error instanceof Error &&
@@ -78,6 +78,24 @@ export function getFriendlyWorkflowError(error: unknown): string {
       : undefined
   const code = typeof workflowError?.code === 'string' ? workflowError.code : ''
   const message = typeof workflowError?.message === 'string' ? workflowError.message : ''
+  const normalizedMessage = message.toLowerCase()
+
+  if (
+    normalizedMessage.includes('already registered') ||
+    normalizedMessage.includes('user already exists')
+  ) {
+    return 'This email is already registered. Use a different email address.'
+  }
+  if (normalizedMessage.includes('duplicate employee number')) {
+    return 'That employee number is already assigned. Choose a unique number.'
+  }
+  if (
+    normalizedMessage.includes('only a super admin can create ward admin') ||
+    normalizedMessage.includes('can only create worker credentials for their assigned wards')
+  ) {
+    return 'This ward is not permitted for your account. Choose one of your assigned wards.'
+  }
+  if (normalizedMessage.includes('function is unavailable')) return message
 
   if (code === '42501') return 'Your account is not authorized for this workflow action.'
   if (code === 'P0002')

@@ -39,8 +39,7 @@ export function errorResponse(error: unknown): Response {
             : status === 403
               ? 'forbidden'
               : 'operation_failed',
-      message:
-        status === 400 ? message : 'The requested operation could not be completed.',
+      message,
     },
     status,
   )

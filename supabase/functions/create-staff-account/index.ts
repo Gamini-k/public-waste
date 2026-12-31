@@ -115,20 +115,22 @@ Deno.serve(async (req) => {
         )
         if (wardAdminError) throw wardAdminError
 
-        await service.from('notifications').insert({
+        const { error: notificationError } = await service.from('notifications').insert({
           user_id: createdUserId,
           title: 'Ward Admin account ready',
           message: `Your Ward Administrator portal access is active for Ward ${wardRow.ward_number} · ${wardRow.ward_name}.`,
           notification_type: 'system',
         })
+        if (notificationError) throw notificationError
 
-        await service.from('activity_logs').insert({
+        const { error: activityError } = await service.from('activity_logs').insert({
           actor_id: ctx.profileId,
           action: 'ward_admin_account_created',
           entity_type: 'ward_admin',
           entity_id: createdUserId,
           metadata: { ward_id: input.wardId, email: normalizedEmail },
         })
+        if (activityError) throw activityError
 
         return json(
           {
@@ -153,14 +155,15 @@ Deno.serve(async (req) => {
         .single()
       if (workerError) throw workerError
 
-      await service.from('notifications').insert({
+      const { error: notificationError } = await service.from('notifications').insert({
         user_id: createdUserId,
         title: 'Field worker account ready',
         message: `Your Field Worker account (${input.employeeNumber}) is ready for Ward ${wardRow.ward_number} · ${wardRow.ward_name}.`,
         notification_type: 'task_assignment',
       })
+      if (notificationError) throw notificationError
 
-      await service.from('activity_logs').insert({
+      const { error: activityError } = await service.from('activity_logs').insert({
         actor_id: ctx.profileId,
         action: 'worker_account_created',
         entity_type: 'worker',
@@ -171,6 +174,7 @@ Deno.serve(async (req) => {
           employee_number: input.employeeNumber,
         },
       })
+      if (activityError) throw activityError
 
       return json(
         {

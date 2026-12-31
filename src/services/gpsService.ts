@@ -151,7 +151,7 @@ function waitForBestDevicePosition(
   return new Promise((resolve) => {
     let best = initial
     let watchId: number | null = null
-    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const timeoutId: ReturnType<typeof setTimeout> = setTimeout(() => finish(), preciseGpsWaitMs)
     let finished = false
 
     const finish = () => {
@@ -165,7 +165,6 @@ function waitForBestDevicePosition(
       resolve(best)
     }
 
-    timeoutId = setTimeout(finish, preciseGpsWaitMs)
     try {
       watchId = navigator.geolocation.watchPosition(
         (position) => {
