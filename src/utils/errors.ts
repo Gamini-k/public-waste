@@ -18,6 +18,23 @@ export function getFriendlyAuthError(error: unknown, action?: 'register'): strin
   const message =
     typeof authError?.message === 'string' ? authError.message.toLowerCase() : ''
 
+  // Data pages also use this helper while loading. Keep database failures
+  // actionable instead of collapsing them into the generic auth message.
+  if (code === 'pgrst202' || code === 'pgrst203') {
+    return message.includes('pwm_admin_upsert_schedule')
+      ? 'Supabase is missing the current schedule save function. Apply the latest collection-scheduling migration, then reload the dashboard.'
+      : 'Supabase is missing a required database function. Apply the latest project migrations, then reload the dashboard.'
+  }
+  if (code === 'pgrst204' || code === '42703' || code === '42p01') {
+    return 'The Supabase database schema is missing a field or table required by this page. Apply the latest project migrations.'
+  }
+  if (code === '42501') return 'Your account is not authorized to access this data.'
+  if (code === '22023' || code === '55000') {
+    return typeof authError?.message === 'string'
+      ? authError.message
+      : 'The request contains invalid data.'
+  }
+
   if (
     code === 'email_exists' ||
     code === 'user_already_exists' ||
