@@ -66,7 +66,12 @@ export function getComplaintImageMimeType(file: FileLike): string | null {
   const mime = file.type.toLowerCase()
   if (ALLOWED_COMPLAINT_IMAGE_TYPES.has(mime)) return mime
   if (mime === 'image/jpg') return 'image/jpeg'
-  if (mime) return null
+  // Windows and some synced folders report image files as octet-stream. The
+  // extension is still safe to use because the storage bucket enforces the
+  // final content type and the upload code sends the inferred MIME.
+  if (mime && mime !== 'application/octet-stream' && mime !== 'binary/octet-stream') {
+    return null
+  }
   const extension = file.name.toLowerCase().split('.').pop() ?? ''
   return complaintImageMimeByExtension[extension] ?? null
 }
@@ -119,8 +124,8 @@ export function mergeSelectedComplaintImages<T extends FileLike>(
   let rejectedReason: string | null = null
 
   for (const file of incoming) {
-    if (!getComplaintEvidenceMimeType(file)) {
-      rejectedReason = 'Use a JPG, PNG, WebP, PDF, DOC, DOCX, or TXT file.'
+    if (!getComplaintImageMimeType(file)) {
+      rejectedReason = 'Use a JPG, PNG, or WebP photo.'
       continue
     }
     if (file.size === 0 || file.size > MAX_COMPLAINT_IMAGE_BYTES) {

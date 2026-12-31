@@ -82,7 +82,7 @@ test('complaint form schema validates priority, date/time, coordinates, and text
   assert.equal(invalidPriority.success, false)
 })
 
-test('complaint evidence upload helper merges safely, accepts documents, and caps at 5', () => {
+test('complaint photo helper accepts supported formats, enforces size, and caps at 5', () => {
   const makeImg = (name, size = 1024, type = 'image/jpeg', lastModified = 100) => ({
     name,
     size,
@@ -97,17 +97,28 @@ test('complaint evidence upload helper merges safely, accepts documents, and cap
   assert.equal(first.files.length, 2)
   assert.equal(first.rejectedReason, null)
 
+  const maxSize = mergeSelectedComplaintImages([], [
+    makeImg('max.webp', 10 * 1024 * 1024, 'image/webp'),
+  ])
+  assert.equal(maxSize.files.length, 1)
+  assert.equal(maxSize.rejectedReason, null)
+
   const jfif = mergeSelectedComplaintImages([], [makeImg('downloaded-photo.jfif', 1024, '')])
   assert.equal(jfif.files.length, 1)
   assert.equal(jfif.rejectedReason, null)
 
-  // Reject oversized files while accepting supported documents
+  const windowsPhoto = mergeSelectedComplaintImages([], [makeImg('camera-photo.jpg', 1024, 'application/octet-stream')])
+  assert.equal(windowsPhoto.files.length, 1)
+  assert.equal(windowsPhoto.rejectedReason, null)
+
+  // Complaint uploads accept photos only and reject oversized files.
   const bad = mergeSelectedComplaintImages(first.files, [
     makeImg('doc.pdf', 1024, 'application/pdf'),
     makeImg('huge.jpg', 20 * 1024 * 1024, 'image/jpeg'),
   ])
-  assert.equal(bad.files.length, 3)
+  assert.equal(bad.files.length, 2)
   assert.ok(bad.rejectedReason !== null)
+  assert.match(bad.rejectedReason ?? '', /10 MiB|JPG, PNG, or WebP/)
 
   // Cap at 5 files across multi-pick batches
   const overflow = mergeSelectedComplaintImages(first.files, [
@@ -129,8 +140,11 @@ test('new citizen complaints require a supported photo and save complaint plus p
 
   assert.match(form, /\.min\(1, 'Select at least one garbage photograph/)
   assert.match(form, /accept="image\/jpeg,image\/png,image\/webp/)
+  assert.match(form, /evidenceInputRef\.current\?\.click\(\)/)
   assert.match(form, /capture="environment"/)
   assert.match(form, /getUserMedia/)
+  assert.match(form, /replaceEvidenceFile/)
+  assert.match(service, /getComplaintImageMimeType\(file\)/)
   assert.match(service, /storage\s*\.from\(COMPLAINT_IMAGES_BUCKET\)\s*\.upload/)
   assert.match(service, /pwm_submit_citizen_complaint_with_images/)
   assert.match(service, /if \(error\)[\s\S]*?\.remove\(uploadedPaths\)/)

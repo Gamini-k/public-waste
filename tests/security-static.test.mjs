@@ -111,7 +111,7 @@ test('upload validation and RLS migration controls remain present', () => {
   const workflow = read('src/services/complaintWorkflowService.ts')
   const rls = read('supabase/migrations/20261211180000_core_identity.sql')
   assert.match(citizen, /MAX_IMAGE_SIZE|size/i)
-  assert.match(citizen, /image\//)
+  assert.match(citizen, /getComplaintImageMimeType/)
   assert.match(workflow, /validateEvidenceFile/)
   assert.match(rls, /ENABLE ROW LEVEL SECURITY/)
   assert.match(rls, /CREATE POLICY/)

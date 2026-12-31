@@ -9,7 +9,6 @@ import {
   RefreshCw,
   Search,
   Sparkles,
-  X,
 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -138,17 +137,8 @@ export function CitizenReportForm({
 
   const [selectedImages, setSelectedImages] = useState<File[]>([])
   const evidenceInputRef = useRef<HTMLInputElement>(null)
-  const cameraInputRef = useRef<HTMLInputElement>(null)
-  const cameraVideoRef = useRef<HTMLVideoElement>(null)
-  const cameraStreamRef = useRef<MediaStream | null>(null)
-  const [cameraOpen, setCameraOpen] = useState(false)
-  const [cameraError, setCameraError] = useState<string | null>(null)
-  const [isMobileDevice] = useState(
-    () =>
-      typeof navigator !== 'undefined' &&
-      (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-        navigator.maxTouchPoints > 1),
-  )
+  const replaceImageInputRef = useRef<HTMLInputElement>(null)
+  const replaceImageIndexRef = useRef<number | null>(null)
   const [imageNotice, setImageNotice] = useState<string | null>(null)
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const [linkedBin, setLinkedBin] = useState<SmartBinRecord | null>(null)
@@ -192,67 +182,6 @@ export function CitizenReportForm({
   const draftReady = useRef(false)
   const draftEdited = useRef(false)
   const selectedImagesRef = useRef<File[]>([])
-
-  const stopCamera = useCallback(() => {
-    cameraStreamRef.current?.getTracks().forEach((track) => track.stop())
-    cameraStreamRef.current = null
-    if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null
-    setCameraOpen(false)
-  }, [])
-
-  useEffect(() => stopCamera, [stopCamera])
-
-  async function startCamera() {
-    setCameraError(null)
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('This device or browser does not provide webcam access.')
-      return
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: 'environment' },
-      })
-      cameraStreamRef.current = stream
-      setCameraOpen(true)
-      requestAnimationFrame(() => {
-        if (cameraVideoRef.current) {
-          cameraVideoRef.current.srcObject = stream
-          void cameraVideoRef.current.play().catch(() => undefined)
-        }
-      })
-    } catch {
-      setCameraError('Camera access was blocked. Allow camera permission or use Add photo instead.')
-      stopCamera()
-    }
-  }
-
-  function captureCameraPhoto() {
-    const video = cameraVideoRef.current
-    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCameraError('The camera is not ready yet. Please wait and try Capture again.')
-      return
-    }
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const context = canvas.getContext('2d')
-    if (!context) {
-      setCameraError('Unable to capture the camera frame. Use Add photo instead.')
-      return
-    }
-    context.drawImage(video, 0, 0, canvas.width, canvas.height)
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        setCameraError('Unable to capture the camera frame. Use Add photo instead.')
-        return
-      }
-      addEvidenceFiles([
-        new File([blob], `complaint-photo-${Date.now()}.jpg`, { type: 'image/jpeg' }),
-      ])
-      stopCamera()
-    }, 'image/jpeg', 0.92)
-  }
 
   useEffect(() => {
     let active = true
@@ -693,6 +622,10 @@ export function CitizenReportForm({
       shouldDirty: true,
     })
     selectedImagesRef.current = merged.files
+    saveEvidenceDraft(merged.files)
+  }
+
+  function saveEvidenceDraft(images: File[]) {
     const values = getValues()
     void saveCitizenReportDraft(
       userId,
@@ -707,8 +640,29 @@ export function CitizenReportForm({
         latitude: values.latitude,
         longitude: values.longitude,
       },
-      merged.files,
+      images,
     ).catch(() => undefined)
+  }
+
+  function replaceEvidenceFile(index: number, file: File) {
+    const validated = mergeSelectedComplaintImages([], [file])
+    const replacement = validated.files[0]
+    if (!replacement) {
+      setImageNotice(
+        validated.rejectedReason ?? 'Choose a supported photo no larger than 10 MiB.',
+      )
+      return
+    }
+
+    const nextImages = [...selectedImagesRef.current]
+    if (!nextImages[index]) return
+    nextImages[index] = replacement
+    draftEdited.current = true
+    setSelectedImages(nextImages)
+    selectedImagesRef.current = nextImages
+    setValue('images', nextImages, { shouldValidate: true, shouldDirty: true })
+    setImageNotice(null)
+    saveEvidenceDraft(nextImages)
   }
 
   if (categoryError) {
@@ -1180,7 +1134,10 @@ export function CitizenReportForm({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm transition">
+            <label
+              className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm transition"
+              onClick={() => evidenceInputRef.current?.click()}
+            >
               <Paperclip aria-hidden="true" className="text-neon" size={16} />
               <span>Add photo</span>
               <input
@@ -1198,62 +1155,38 @@ export function CitizenReportForm({
                 type="file"
               />
             </label>
-            {isMobileDevice ? (
-              <label className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm transition">
-                <Camera aria-hidden="true" className="text-neon" size={16} />
-                <span>Take photo</span>
-                <input
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  className="sr-only"
-                  id="complaint-camera-input"
-                  onChange={(event) => {
-                    addEvidenceFiles(Array.from(event.currentTarget.files ?? []))
-                    event.currentTarget.value = ''
-                  }}
-                  ref={cameraInputRef}
-                  type="file"
-                />
-              </label>
-            ) : (
-              <Button
-                leadingIcon={<Camera aria-hidden="true" size={16} />}
-                onClick={() => void startCamera()}
-                type="button"
-                variant="secondary"
-              >
-                Take photo
-              </Button>
-            )}
-          </div>
-          {cameraError && (
-            <p className="text-danger text-xs" role="alert">
-              {cameraError}
-            </p>
-          )}
-          {cameraOpen && (
-            <div className="border-line bg-abyss grid gap-3 rounded-xl border p-3">
-              <video
-                aria-label="Camera preview"
-                autoPlay
-                className="bg-black max-h-72 w-full rounded-lg object-contain"
-                playsInline
-                ref={cameraVideoRef}
+            <label className="border-line-bright bg-panel-raised text-ink hover:border-neon/50 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm transition">
+              <Camera aria-hidden="true" className="text-neon" size={16} />
+              <span>Take photo</span>
+              <input
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                capture="environment"
+                className="sr-only"
+                onChange={(event) => {
+                  addEvidenceFiles(Array.from(event.currentTarget.files ?? []))
+                  event.currentTarget.value = ''
+                }}
+                type="file"
               />
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={captureCameraPhoto} type="button">
-                  Capture
-                </Button>
-                <Button onClick={stopCamera} type="button" variant="secondary">
-                  <X aria-hidden="true" size={16} />
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          )}
+            </label>
+            {/* Mobile capture uses the browser's camera picker; no direct getUserMedia upload is needed. */}
+            <input
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+              className="sr-only"
+              onChange={(event) => {
+                const index = replaceImageIndexRef.current
+                const file = event.currentTarget.files?.[0]
+                replaceImageIndexRef.current = null
+                event.currentTarget.value = ''
+                if (index !== null && file) replaceEvidenceFile(index, file)
+              }}
+              ref={replaceImageInputRef}
+              type="file"
+            />
+          </div>
           <p className="text-muted text-xs">
-            {selectedImages.length} / {MAX_EVIDENCE_IMAGES} files attached. At least one
-            file is required; uploads are stored privately in Supabase.
+            {selectedImages.length} / {MAX_EVIDENCE_IMAGES} photos attached. At least one
+            photo is required; uploads are stored privately in Supabase.
           </p>
           {imageNotice && (
             <p className="text-warning text-xs" role="status">
@@ -1267,7 +1200,9 @@ export function CitizenReportForm({
           )}
           {selectedImages.some((file) => Boolean(getComplaintImageMimeType(file))) && (
             <LocalImagePreviews
-              files={selectedImages.filter((file) => Boolean(getComplaintImageMimeType(file)))}
+              files={selectedImages.filter((file) =>
+                Boolean(getComplaintImageMimeType(file)),
+              )}
               label="Selected complaint image"
             />
           )}
@@ -1279,23 +1214,37 @@ export function CitizenReportForm({
                   key={`${image.name}-${image.lastModified}`}
                 >
                   <span className="text-mist truncate">{image.name}</span>
-                  <Button
-                    onClick={() => {
-                      const nextImages = selectedImages.filter(
-                        (_, imageIndex) => imageIndex !== index,
-                      )
-                      setSelectedImages(nextImages)
-                      selectedImagesRef.current = nextImages
-                      setValue('images', nextImages, {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      })
-                    }}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    Remove
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      onClick={() => {
+                        replaceImageIndexRef.current = index
+                        replaceImageInputRef.current?.click()
+                      }}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      Replace
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        const nextImages = selectedImages.filter(
+                          (_, imageIndex) => imageIndex !== index,
+                        )
+                        draftEdited.current = true
+                        setSelectedImages(nextImages)
+                        selectedImagesRef.current = nextImages
+                        setValue('images', nextImages, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                        saveEvidenceDraft(nextImages)
+                      }}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

@@ -195,3 +195,14 @@ test('session persistence and DB/server-level role escalation defenses remain wi
   assert.match(sqlGuard, /NEW\.role IS DISTINCT FROM OLD\.role/)
   assert.match(sqlGuard, /NEW\.account_status IS DISTINCT FROM OLD\.account_status/)
 })
+
+test('background profile refresh keeps protected pages mounted after window focus', () => {
+  const authCtxSource = read('src/context/AuthContext.tsx')
+  assert.match(authCtxSource, /profileBelongsToSession/)
+  assert.match(
+    authCtxSource,
+    /const profileLoading = Boolean\(userId\) && !profileBelongsToSession/,
+  )
+  assert.match(authCtxSource, /current\?\.userId === userId && current\.profile/)
+  assert.doesNotMatch(authCtxSource, /profileResult\.revision === profileRevision/)
+})

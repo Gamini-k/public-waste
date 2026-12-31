@@ -86,11 +86,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((error: unknown) => {
         if (active) {
-          setProfileResult({
-            userId,
-            revision: profileRevision,
-            error: getFriendlyAuthError(error),
-          })
+          setProfileResult((current) =>
+            current?.userId === userId && current.profile
+              ? current
+              : {
+                  userId,
+                  revision: profileRevision,
+                  error: getFriendlyAuthError(error),
+                },
+          )
         }
       })
 
@@ -114,14 +118,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshProfile, userId])
 
-  const profileMatchesSession =
-    userId !== undefined &&
-    profileResult !== null &&
-    profileResult.userId === userId &&
-    profileResult.revision === profileRevision
-  const profile = profileMatchesSession ? (profileResult?.profile ?? null) : null
-  const profileError = profileMatchesSession ? (profileResult?.error ?? null) : null
-  const profileLoading = Boolean(userId) && !profileMatchesSession
+  const profileBelongsToSession = userId !== undefined && profileResult?.userId === userId
+  const profile = profileBelongsToSession ? (profileResult?.profile ?? null) : null
+  const profileError = profileBelongsToSession ? (profileResult?.error ?? null) : null
+  const profileLoading = Boolean(userId) && !profileBelongsToSession
 
   const value = useMemo(
     () => ({
