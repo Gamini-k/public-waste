@@ -79,8 +79,19 @@ export interface AdminLookups {
     id: string
     employee_number: string
     full_name: string
+    email: string
     ward_id: string | null
     availability_status: 'available' | 'unavailable' | 'on_leave'
+  }>
+}
+
+export interface AdminWorkerAccountSearchResult {
+  eligibleAccounts: Array<{ id: string; full_name: string; email: string }>
+  existingWorkers: Array<{
+    id: string
+    full_name: string
+    email: string
+    employee_number: string
   }>
 }
 
@@ -537,6 +548,7 @@ export async function getAdminLookups(): Promise<AdminLookups> {
       id: worker.id,
       employee_number: worker.employee_number,
       full_name: worker.full_name ?? worker.employee_number,
+      email: worker.email,
       ward_id: worker.ward_id,
       availability_status: worker.availability_status,
     })),
@@ -545,7 +557,7 @@ export async function getAdminLookups(): Promise<AdminLookups> {
 
 export async function searchAdminWorkerCandidates(
   search: string,
-): Promise<Array<{ id: string; full_name: string; email: string }>> {
+): Promise<AdminWorkerAccountSearchResult> {
   const term = z.string().trim().min(2).max(160).parse(search)
   const escapedTerm = escapeSearchTerm(term)
   const client = getSupabaseClient()
@@ -559,31 +571,37 @@ export async function searchAdminWorkerCandidates(
     .limit(50)
   assertNoError(profilesError)
   const profiles = z.array(profileSchema).parse(profilesData)
-  if (!profiles.length) return []
+  if (!profiles.length) return { eligibleAccounts: [], existingWorkers: [] }
 
   const { data: workersData, error: workersError } = await client
     .from('workers')
-    .select('profile_id')
+    .select('profile_id, employee_number')
     .in(
       'profile_id',
       profiles.map((profile) => profile.id),
     )
   assertNoError(workersError)
-  const provisionedProfiles = new Set(
-    z
-      .array(z.object({ profile_id: uuidSchema }))
-      .parse(workersData)
-      .map((row) => row.profile_id),
+  const workerRecords = z
+    .array(z.object({ profile_id: uuidSchema, employee_number: z.string() }))
+    .parse(workersData)
+  const employeeNumbersByProfile = new Map(
+    workerRecords.map((row) => [row.profile_id, row.employee_number]),
   )
+  const matchingProfiles = profiles.map((profile) => ({
+    id: profile.id,
+    full_name: profile.full_name ?? 'Name not provided',
+    email: profile.email,
+  }))
 
-  return profiles
-    .filter((profile) => !provisionedProfiles.has(profile.id))
-    .slice(0, 20)
-    .map((profile) => ({
-      id: profile.id,
-      full_name: profile.full_name ?? 'Name not provided',
-      email: profile.email,
-    }))
+  return {
+    eligibleAccounts: matchingProfiles
+      .filter((profile) => !employeeNumbersByProfile.has(profile.id))
+      .slice(0, 20),
+    existingWorkers: matchingProfiles.flatMap((profile) => {
+      const employeeNumber = employeeNumbersByProfile.get(profile.id)
+      return employeeNumber ? [{ ...profile, employee_number: employeeNumber }] : []
+    }),
+  }
 }
 
 export async function provisionAdminWorker(

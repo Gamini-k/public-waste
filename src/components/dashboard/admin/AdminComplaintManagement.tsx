@@ -23,6 +23,7 @@ import {
   type AdminComplaintFilters,
   type AdminComplaintRow,
   type AdminLookups,
+  type AdminWorkerAccountSearchResult,
   type ComplaintPriority,
   type WorkflowStatus,
 } from '../../../services/complaintWorkflowService.ts'
@@ -68,9 +69,8 @@ interface DetailState {
   error: string | null
 }
 
-interface WorkerCandidatesState {
+interface WorkerCandidatesState extends AdminWorkerAccountSearchResult {
   key: string
-  candidates: Array<{ id: string; full_name: string; email: string }>
   error: string | null
 }
 
@@ -103,7 +103,13 @@ function WorkerProvisioningPanel({
     let active = true
     if (debouncedSearch.trim().length < 2) {
       void Promise.resolve().then(() => {
-        if (active) setCandidatesState({ key: queryKey, candidates: [], error: null })
+        if (active)
+          setCandidatesState({
+            key: queryKey,
+            eligibleAccounts: [],
+            existingWorkers: [],
+            error: null,
+          })
       })
       return () => {
         active = false
@@ -111,14 +117,15 @@ function WorkerProvisioningPanel({
     }
 
     void searchAdminWorkerCandidates(debouncedSearch)
-      .then((candidates) => {
-        if (active) setCandidatesState({ key: queryKey, candidates, error: null })
+      .then((results) => {
+        if (active) setCandidatesState({ key: queryKey, ...results, error: null })
       })
       .catch((candidateError: unknown) => {
         if (active) {
           setCandidatesState({
             key: queryKey,
-            candidates: [],
+            eligibleAccounts: [],
+            existingWorkers: [],
             error: getFriendlyWorkflowError(candidateError),
           })
         }
@@ -129,8 +136,11 @@ function WorkerProvisioningPanel({
   }, [debouncedSearch, queryKey, revision])
 
   const searchSettled = search.trim() === debouncedSearch.trim()
-  const candidates =
-    searchSettled && candidatesState?.key === queryKey ? candidatesState.candidates : []
+  const searchResults =
+    searchSettled && candidatesState?.key === queryKey
+      ? candidatesState
+      : { eligibleAccounts: [], existingWorkers: [] }
+  const candidates = searchResults.eligibleAccounts
   const candidateError =
     searchSettled && candidatesState?.key === queryKey ? candidatesState.error : null
   const searching =
@@ -163,7 +173,9 @@ function WorkerProvisioningPanel({
         </h2>
         <p className="text-muted mt-1 text-sm leading-6">
           Search active accounts without a worker record. Provisioning authorizes the
-          worker role, assigns their primary ward, and creates the employee record.
+          worker role, assigns their primary ward, and creates the employee record. For
+          workers already listed under Workers, assign or edit their ward there instead of
+          provisioning them again.
         </p>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -226,9 +238,24 @@ function WorkerProvisioningPanel({
         candidatesState?.key === queryKey &&
         candidates.length === 0 && (
           <p className="text-muted mt-3 text-sm" role="status">
-            No active unprovisioned account matched that search.
+            {searchResults.existingWorkers.length
+              ? 'The matching account already has a worker record. Do not provision it again; use Workers to edit its details or assign a ward.'
+              : 'No active account without a worker record matched that search.'}
           </p>
         )}
+      {searchResults.existingWorkers.length > 0 && (
+        <ul
+          className="text-muted mt-2 grid gap-1 text-xs"
+          aria-label="Existing worker records"
+        >
+          {searchResults.existingWorkers.map((worker) => (
+            <li key={worker.id}>
+              Already provisioned: {worker.full_name} · {worker.employee_number} ·{' '}
+              {worker.email}
+            </li>
+          ))}
+        </ul>
+      )}
       {error && (
         <p className="text-danger mt-3 text-sm" role="alert">
           {error}
@@ -297,6 +324,12 @@ function AdminComplaintDetailPanel({
       worker.availability_status === 'available' &&
       (isSuperAdmin || worker.ward_id === complaint.ward_id),
   )
+  const selectedWorker = availableWorkers.find((worker) => worker.id === workerId)
+  const workerWardLabel = (wardId: string | null) => {
+    if (!wardId) return 'Unassigned'
+    const ward = lookups.wards.find((item) => item.id === wardId)
+    return ward ? `Ward ${ward.ward_number} · ${ward.ward_name}` : 'Ward unavailable'
+  }
 
   const runAction = useCallback(
     async (action: () => Promise<void>, successMessage: string) => {
@@ -666,7 +699,7 @@ function AdminComplaintDetailPanel({
                     options={[
                       { label: 'Choose a worker', value: '' },
                       ...availableWorkers.map((worker) => ({
-                        label: `${worker.employee_number} · ${worker.full_name}${worker.ward_id === complaint.ward_id ? ' (Same ward)' : ''}`,
+                        label: `${worker.full_name} · ${worker.employee_number} · ${workerWardLabel(worker.ward_id)} · ${worker.availability_status.replaceAll('_', ' ')}`,
                         value: worker.id,
                       })),
                     ]}
@@ -678,6 +711,14 @@ function AdminComplaintDetailPanel({
                     type="datetime-local"
                     value={assignDeadline}
                   />
+                  {selectedWorker && (
+                    <p className="text-muted text-xs sm:col-span-2" role="status">
+                      Selected: {selectedWorker.full_name} ·{' '}
+                      {selectedWorker.employee_number} · {selectedWorker.email} ·{' '}
+                      {workerWardLabel(selectedWorker.ward_id)} ·{' '}
+                      {selectedWorker.availability_status.replaceAll('_', ' ')}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p className="text-warning text-sm">
@@ -1132,13 +1173,17 @@ export function AdminComplaintManagement() {
 
   const refreshTimer = useRef<number | null>(null)
   useEffect(() => {
-    const unsubscribe = subscribeToAuthorizedTable('admin-complaints', 'complaints', () => {
-      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current)
-      refreshTimer.current = window.setTimeout(() => {
-        refreshTimer.current = null
-        setRevision((value) => value + 1)
-      }, 250)
-    })
+    const unsubscribe = subscribeToAuthorizedTable(
+      'admin-complaints',
+      'complaints',
+      () => {
+        if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current)
+        refreshTimer.current = window.setTimeout(() => {
+          refreshTimer.current = null
+          setRevision((value) => value + 1)
+        }, 250)
+      },
+    )
     return () => {
       unsubscribe()
       if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current)

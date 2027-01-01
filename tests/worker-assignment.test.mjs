@@ -24,6 +24,37 @@ test('assignment and reassignment invoke the role-checked database RPCs directly
   assert.match(service, /target_worker_id: parsed\.workerId/)
 })
 
+test('worker account search separates existing worker records from eligible unprovisioned accounts', () => {
+  const service = read('src/services/complaintWorkflowService.ts')
+  const complaintUi = read('src/components/dashboard/admin/AdminComplaintManagement.tsx')
+
+  assert.match(service, /\.select\('profile_id, employee_number'\)/)
+  assert.match(service, /eligibleAccounts: matchingProfiles/)
+  assert.match(service, /existingWorkers: matchingProfiles\.flatMap/)
+  assert.match(service, /employeeNumbersByProfile\.has\(profile\.id\)/)
+  assert.match(complaintUi, /already has a worker record/)
+  assert.match(complaintUi, /Do not provision it again/)
+})
+
+test('complaint assignment identifies the selected eligible worker and restricts Ward Admins to the complaint ward', () => {
+  const service = read('src/services/complaintWorkflowService.ts')
+  const complaintUi = read('src/components/dashboard/admin/AdminComplaintManagement.tsx')
+  const assignmentMigration = read(
+    'supabase/migrations/20261217120700_complaint_lifecycle_enhancements.sql',
+  )
+
+  assert.match(service, /email: worker\.email/)
+  assert.match(complaintUi, /worker\.ward_id === complaint\.ward_id/)
+  assert.match(complaintUi, /worker\.availability_status === 'available'/)
+  assert.match(complaintUi, /worker\.employee_number/)
+  assert.match(complaintUi, /workerWardLabel\(worker\.ward_id\)/)
+  assert.match(complaintUi, /Selected: \{selectedWorker\.full_name\}/)
+  assert.match(
+    assignmentMigration,
+    /NOT public\.pwm_is_super_admin\(\)[\s\S]*worker_ward_id IS DISTINCT FROM complaint_ward_id/,
+  )
+})
+
 test('assignment migration restricts worker lookup and restores availability after terminal tasks', () => {
   const migration = read(
     'supabase/migrations/20261231120000_workflow_worker_assignment_hardening.sql',
