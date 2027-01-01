@@ -46,24 +46,37 @@ interface WorkerManagementModuleProps {
 
 function WorkerEditCard({
   worker,
-  wardLabel,
+  wards,
+  isSuperAdmin,
   onCancel,
   onSaved,
+  onWardSaved,
 }: {
   worker: AdminWorker
-  wardLabel: string
+  wards: AdminWard[]
+  isSuperAdmin: boolean
   onCancel: () => void
   onSaved: (message: string) => void
+  onWardSaved: (wardId: string | null) => void
 }) {
   const [fullName, setFullName] = useState(worker.profile.full_name ?? '')
   const [phone, setPhone] = useState(worker.profile.phone ?? '')
   const [address, setAddress] = useState(worker.profile.address ?? '')
   const [employeeNumber, setEmployeeNumber] = useState(worker.employee_number)
+  const [wardId, setWardId] = useState(worker.ward_id ?? '')
+  const [savedWardId, setSavedWardId] = useState(worker.ward_id ?? '')
   const [availabilityStatus, setAvailabilityStatus] = useState<WorkerAvailabilityStatus>(
     worker.availability_status,
   )
   const [saving, setSaving] = useState(false)
+  const [savingWard, setSavingWard] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const wardLabel = (id: string) => {
+    if (!id) return 'Unassigned'
+    const ward = wards.find((item) => item.id === id)
+    return ward ? `Ward ${ward.ward_number} · ${ward.ward_name}` : 'Ward unavailable'
+  }
 
   async function handleSave() {
     setError(null)
@@ -92,6 +105,20 @@ function WorkerEditCard({
     }
   }
 
+  async function handleSaveWard() {
+    setError(null)
+    setSavingWard(true)
+    try {
+      await assignWorkerWard(worker.id, wardId || null)
+      setSavedWardId(wardId)
+      onWardSaved(wardId || null)
+    } catch (err) {
+      setError(getFriendlyWorkflowError(err))
+    } finally {
+      setSavingWard(false)
+    }
+  }
+
   return (
     <Card className="grid gap-4 border-emerald-500/30 bg-emerald-500/5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -101,7 +128,7 @@ function WorkerEditCard({
             {worker.profile.full_name ?? worker.profile.email} · {worker.employee_number}
           </h3>
           <p className="text-muted mt-0.5 text-xs">
-            Email: {worker.profile.email} · Assigned Ward: {wardLabel}
+            Email: {worker.profile.email} · Current Ward: {wardLabel(savedWardId)}
           </p>
         </div>
         <Button
@@ -130,6 +157,33 @@ function WorkerEditCard({
           onChange={(e) => setEmployeeNumber(e.currentTarget.value)}
           value={employeeNumber}
         />
+        {isSuperAdmin && (
+          <div className="grid gap-2">
+            <SelectField
+              disabled={saving || savingWard}
+              label="Assigned ward"
+              onChange={(e) => setWardId(e.currentTarget.value)}
+              options={[
+                { label: 'Unassigned', value: '' },
+                ...wards.map((ward) => ({
+                  label: `Ward ${ward.ward_number} · ${ward.ward_name}`,
+                  value: ward.id,
+                })),
+              ]}
+              value={wardId}
+            />
+            <Button
+              disabled={saving || wardId === savedWardId}
+              loading={savingWard}
+              onClick={() => void handleSaveWard()}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              Save ward assignment
+            </Button>
+          </div>
+        )}
         <SelectField
           label="Availability status"
           onChange={(e) =>
@@ -166,6 +220,7 @@ function WorkerEditCard({
           Discard
         </Button>
         <Button
+          disabled={savingWard}
           loading={saving}
           onClick={() => void handleSave()}
           size="sm"
@@ -525,12 +580,21 @@ export function WorkerManagementModule({
             setBanner({ tone: 'success', text: message })
             onChanged()
           }}
-          wardLabel={
-            editingWorker.ward_id
-              ? (wardById.get(editingWorker.ward_id) ?? 'Assigned ward')
-              : 'Unassigned'
-          }
+          onWardSaved={(wardId) => {
+            setEditingWorker((current) =>
+              current ? { ...current, ward_id: wardId } : current,
+            )
+            setBanner({
+              tone: 'success',
+              text: wardId
+                ? `Assigned worker to ${wardById.get(wardId) ?? 'selected ward'}.`
+                : 'Unassigned worker from ward.',
+            })
+            onChanged()
+          }}
           worker={editingWorker}
+          wards={wards ?? []}
+          isSuperAdmin={isSuperAdmin}
         />
       )}
 

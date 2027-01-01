@@ -24,6 +24,18 @@ test('assignment and reassignment invoke the role-checked database RPCs directly
   assert.match(service, /target_worker_id: parsed\.workerId/)
 })
 
+test('Super Admin worker edit saves ward through the role-checked RPC and refreshes the worker row', () => {
+  const workerUi = read('src/components/dashboard/admin/WorkerManagementModule.tsx')
+  const service = read('src/services/complaintWorkflowService.ts')
+
+  assert.match(workerUi, /label="Assigned ward"/)
+  assert.match(workerUi, /Save ward assignment/)
+  assert.match(workerUi, /isSuperAdmin && \(/)
+  assert.match(workerUi, /await assignWorkerWard\(worker\.id, wardId \|\| null\)/)
+  assert.match(workerUi, /setEditingWorker\(\(current\) =>[\s\S]*ward_id: wardId/)
+  assert.match(service, /rpc\('pwm_admin_assign_worker_ward'/)
+})
+
 test('worker account search separates existing worker records from eligible unprovisioned accounts', () => {
   const service = read('src/services/complaintWorkflowService.ts')
   const complaintUi = read('src/components/dashboard/admin/AdminComplaintManagement.tsx')
