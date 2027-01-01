@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../context/useAuth.ts'
 import {
   assignWardAdminToWard,
@@ -89,6 +89,26 @@ const allSections: Array<{
   { id: 'activity', label: 'Activity Logs' },
   { id: 'settings', label: 'Settings', superAdminOnly: true },
 ]
+
+const sectionIds: Section[] = [
+  'overview',
+  'live_map',
+  'smart_bins',
+  'complaints',
+  'wards',
+  'users',
+  'workers',
+  'collection',
+  'analytics',
+  'categories',
+  'activity',
+  'settings',
+  'qr_entry',
+]
+
+function isSection(value: string | null): value is Section {
+  return value !== null && sectionIds.some((section) => section === value)
+}
 
 function useAdminData<T>(loader: () => Promise<T>, revision: number, enabled = true) {
   const [state, setState] = useState<{ data: T | null; error: string | null }>({
@@ -1389,23 +1409,29 @@ function TableCard<T>({
 }
 
 export function AdminControlPanel() {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { profile } = useAuth()
   const isSuperAdmin = isSuperAdminRole(profile?.role)
+  const requestedSection = searchParams.get('section')
+  const section =
+    isSection(requestedSection) && (isSuperAdmin || requestedSection !== 'settings')
+      ? requestedSection
+      : 'overview'
   const assignedWardIds = useMemo(
     () => (isSuperAdmin ? undefined : (profile?.assigned_ward_ids ?? [])),
     [isSuperAdmin, profile?.assigned_ward_ids],
   )
 
-  const requestedSection = searchParams.get('section') as Section | null
-  const [section, setSection] = useState<Section>(() =>
-    requestedSection && allSections.some((item) => item.id === requestedSection)
-      ? requestedSection
-      : 'overview',
-  )
   const [revision, setRevision] = useState(0)
   const refresh = () => setRevision((value) => value + 1)
+  const setSection = useCallback(
+    (nextSection: Section) => {
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.set('section', nextSection)
+      setSearchParams(nextParams)
+    },
+    [searchParams, setSearchParams],
+  )
 
   const statsLoader = useCallback(() => getAdminStats(assignedWardIds), [assignedWardIds])
   const wardsLoader = useCallback(
@@ -1417,7 +1443,16 @@ export function AdminControlPanel() {
     [isSuperAdmin],
   )
 
-  const needsWards = ['live_map', 'smart_bins', 'wards', 'users', 'workers', 'collection', 'analytics'].includes(section)
+  const needsWards = [
+    'live_map',
+    'smart_bins',
+    'wards',
+    'qr_entry',
+    'users',
+    'workers',
+    'collection',
+    'analytics',
+  ].includes(section)
   const needsWorkers = ['workers', 'collection', 'analytics'].includes(section)
   const stats = useAdminData(statsLoader, revision, !isSuperAdmin && section === 'overview')
   const workers = useAdminData(listAdminWorkers, revision, needsWorkers)
@@ -1470,6 +1505,7 @@ export function AdminControlPanel() {
           />
         )
       case 'smart_bins':
+      case 'qr_entry':
         return <AdminSmartBinsModule onChanged={refresh} wards={wards.data} />
       case 'complaints':
         return <AdminComplaintManagement />
@@ -1631,6 +1667,7 @@ export function AdminControlPanel() {
     revision,
     schedules.data,
     section,
+    setSection,
     stats.data,
     stats.error,
     visibleRanking,
@@ -1674,13 +1711,7 @@ export function AdminControlPanel() {
                   : 'text-mist hover:bg-panel-soft hover:text-ink'
               }`}
               key={item.id}
-              onClick={() => {
-                if (item.id === 'qr_entry') {
-                  navigate('/report')
-                } else {
-                  setSection(item.id)
-                }
-              }}
+              onClick={() => setSection(item.id)}
               type="button"
             >
               {item.label}

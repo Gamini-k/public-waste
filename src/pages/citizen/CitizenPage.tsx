@@ -54,6 +54,23 @@ type CitizenSection =
   | 'notifications'
   | 'profile'
 
+const citizenSections: CitizenSection[] = [
+  'overview',
+  'report',
+  'complaints',
+  'tracking',
+  'ward_map',
+  'details',
+  'schedules',
+  'feedback',
+  'notifications',
+  'profile',
+]
+
+function isCitizenSection(value: string | null): value is CitizenSection {
+  return value !== null && citizenSections.some((section) => section === value)
+}
+
 const sectionInfo: Record<
   Exclude<CitizenSection, 'details'>,
   { title: string; description: string }
@@ -114,15 +131,14 @@ export function CitizenPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const userId = session?.user.id
 
-  const initialTab = searchParams.get('tab')
-  const initialBin = searchParams.get('bin')
-  const [selectedBinForReport, setSelectedBinForReport] = useState<string | null>(
-    initialBin,
-  )
-  const [section, setSection] = useState<CitizenSection>(
-    initialTab === 'report' || initialBin ? 'report' : 'overview',
-  )
-  const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null)
+  const requestedSection = searchParams.get('tab')
+  const section: CitizenSection = isCitizenSection(requestedSection)
+    ? requestedSection
+    : searchParams.has('bin')
+      ? 'report'
+      : 'overview'
+  const selectedBinForReport = searchParams.get('bin')
+  const selectedComplaintId = searchParams.get('complaint')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [summaryRevision, setSummaryRevision] = useState(0)
@@ -206,26 +222,37 @@ export function CitizenPage() {
         }
       : sectionInfo[section]
 
-  const selectSection = useCallback((nextSection: CitizenSection) => {
-    setSection(nextSection)
-    const nextParams = new URLSearchParams()
-    if (nextSection === 'report') nextParams.set('tab', 'report')
-    setSearchParams(nextParams, { replace: true })
-    setMobileMenuOpen(false)
-    setProfileMenuOpen(false)
-  }, [setSearchParams])
+  const selectSection = useCallback(
+    (nextSection: CitizenSection, binCode?: string) => {
+      const nextParams = new URLSearchParams()
+      if (nextSection !== 'overview') nextParams.set('tab', nextSection)
+      const selectedBin = binCode ?? selectedBinForReport
+      if (nextSection === 'report' && selectedBin) {
+        nextParams.set('bin', selectedBin)
+      }
+      setSearchParams(nextParams)
+      setMobileMenuOpen(false)
+      setProfileMenuOpen(false)
+    },
+    [selectedBinForReport, setSearchParams],
+  )
 
-  const openComplaint = useCallback((complaintId: string) => {
-    setSelectedComplaintId(complaintId)
-    setSection('details')
-    setSearchParams(new URLSearchParams(), { replace: true })
-  }, [setSearchParams])
+  const openComplaint = useCallback(
+    (complaintId: string) => {
+      const nextParams = new URLSearchParams()
+      nextParams.set('tab', 'details')
+      nextParams.set('complaint', complaintId)
+      setSearchParams(nextParams)
+    },
+    [setSearchParams],
+  )
 
   const handleComplaintSubmitted = useCallback(
     (complaint: ComplaintRecord, imageWarnings: string[]) => {
-      setSelectedComplaintId(complaint.id)
-      setSection('details')
-      setSearchParams(new URLSearchParams(), { replace: true })
+      const nextParams = new URLSearchParams()
+      nextParams.set('tab', 'details')
+      nextParams.set('complaint', complaint.id)
+      setSearchParams(nextParams)
       setUnreadOverride(null)
       setSummaryRevision((revision) => revision + 1)
       setToast(
@@ -474,10 +501,7 @@ export function CitizenPage() {
               <CitizenWardMap
                 defaultWardId={profile.ward_id}
                 onOpenComplaint={openComplaint}
-                onReportBin={(binCode) => {
-                  setSelectedBinForReport(binCode)
-                  selectSection('report')
-                }}
+                onReportBin={(binCode) => selectSection('report', binCode)}
                 userId={userId}
               />
             )}

@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { SignOutButton } from '../auth/SignOutButton.tsx'
 import { NotificationBell } from '../common/NotificationBell.tsx'
 import { PortalDrawerShell } from '../common/PortalDrawerShell.tsx'
@@ -21,7 +21,7 @@ import { isSuperAdminRole } from '../../types/waste.ts'
 import { StatusBadge } from '../ui/StatusBadge.tsx'
 
 const navigation = [
-  { to: '/admin/dashboard', label: 'Operations console', icon: ShieldCheck, end: false },
+  { to: '/admin/dashboard', label: 'Operations console', icon: ShieldCheck },
 ]
 
 const administrationNavigation = [
@@ -37,29 +37,79 @@ const administrationNavigation = [
   { section: 'settings', label: 'Settings', icon: Settings },
 ]
 
-function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavigationLinks({
+  onNavigate,
+  isSuperAdmin,
+}: {
+  onNavigate?: () => void
+  isSuperAdmin: boolean
+}) {
+  const location = useLocation()
+  const requestedSection =
+    location.pathname === '/admin/dashboard'
+      ? new URLSearchParams(location.search).get('section')
+      : null
+  const currentSection =
+    requestedSection === 'settings' && !isSuperAdmin ? 'overview' : requestedSection
+
   return (
     <nav aria-label="Main navigation" className="grid gap-1">
       <p className="text-muted px-3 pt-5 pb-2 text-[0.62rem] font-bold tracking-[0.18em] uppercase">
         Workspace
       </p>
-      {navigation.map(({ to, label, icon: Icon, end }) => (
-        <NavLink
+      {navigation.map(({ to, label, icon: Icon }) => (
+        <Link
           key={to}
-          end={end}
           onClick={onNavigate}
           to={to}
-          className={({ isActive }) =>
-            `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition duration-200 ${
-              isActive
-                ? 'bg-neon/10 text-neon'
-                : 'text-mist hover:bg-panel-soft hover:text-ink'
-            }`
+          aria-current={
+            location.pathname === to && currentSection === null ? 'page' : undefined
           }
+          className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition duration-200 ${
+            location.pathname === to && currentSection === null
+              ? 'bg-neon/10 text-neon'
+              : 'text-mist hover:bg-panel-soft hover:text-ink'
+          }`}
         >
-          {({ isActive }) => (
-            <>
-              {isActive && (
+          {location.pathname === to && currentSection === null && (
+            <motion.span
+              aria-hidden="true"
+              className="bg-neon absolute inset-y-2 left-0 w-0.5 rounded-full"
+              layoutId="active-navigation-indicator"
+            />
+          )}
+          <Icon
+            aria-hidden="true"
+            className={
+              location.pathname === to && currentSection === null
+                ? 'text-neon'
+                : 'text-muted group-hover:text-mist'
+            }
+            size={17}
+            strokeWidth={1.8}
+          />
+          {label}
+        </Link>
+      ))}
+      <p className="text-muted px-3 pt-5 pb-2 text-[0.62rem] font-bold tracking-[0.18em] uppercase">
+        Administration menu
+      </p>
+      <div className="grid gap-1">
+        {administrationNavigation
+          .filter(({ section }) => section !== 'settings' || isSuperAdmin)
+          .map(({ section, label, icon: Icon }) => (
+            <Link
+              key={section}
+              to={`/admin/dashboard?section=${section}`}
+              aria-current={currentSection === section ? 'page' : undefined}
+              className={`group relative flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition duration-200 ${
+                currentSection === section
+                  ? 'bg-neon/10 text-neon'
+                  : 'text-mist hover:bg-panel-soft hover:text-ink'
+              }`}
+              onClick={onNavigate}
+            >
+              {currentSection === section && (
                 <motion.span
                   aria-hidden="true"
                   className="bg-neon absolute inset-y-2 left-0 w-0.5 rounded-full"
@@ -68,30 +118,17 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
               )}
               <Icon
                 aria-hidden="true"
-                className={isActive ? 'text-neon' : 'text-muted group-hover:text-mist'}
-                size={17}
+                className={
+                  currentSection === section
+                    ? 'text-neon'
+                    : 'text-muted group-hover:text-mist'
+                }
+                size={16}
                 strokeWidth={1.8}
               />
               {label}
-            </>
-          )}
-        </NavLink>
-      ))}
-      <p className="text-muted px-3 pt-5 pb-2 text-[0.62rem] font-bold tracking-[0.18em] uppercase">
-        Administration menu
-      </p>
-      <div className="grid gap-1">
-        {administrationNavigation.map(({ section, label, icon: Icon }) => (
-          <NavLink
-            key={section}
-            to={`/admin/dashboard?section=${section}`}
-            className="text-mist hover:bg-panel-soft hover:text-ink flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition"
-            onClick={onNavigate}
-          >
-            <Icon aria-hidden="true" className="text-muted" size={16} strokeWidth={1.8} />
-            {label}
-          </NavLink>
-        ))}
+            </Link>
+          ))}
       </div>
     </nav>
   )
@@ -145,7 +182,12 @@ export function AppLayout() {
           <p>© CleanCity · Municipal Public Waste Management Platform</p>
         </footer>
       }
-      renderNavigation={(onNavigate) => <NavigationLinks onNavigate={onNavigate} />}
+      renderNavigation={(onNavigate) => (
+        <NavigationLinks
+          isSuperAdmin={isSuperAdminRole(profile?.role)}
+          onNavigate={onNavigate}
+        />
+      )}
       sidebarFooter={
         <>
           <div className="border-line bg-abyss rounded-2xl border p-4">

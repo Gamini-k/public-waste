@@ -1194,6 +1194,7 @@ export function WorkerTaskManagement({ userId }: { userId: string }) {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
+                aria-pressed={viewMode === 'list'}
                 onClick={() => setViewMode('list')}
                 size="sm"
                 type="button"
@@ -1202,6 +1203,7 @@ export function WorkerTaskManagement({ userId }: { userId: string }) {
                 Task List
               </Button>
               <Button
+                aria-pressed={viewMode === 'map'}
                 leadingIcon={<MapPin aria-hidden="true" size={15} />}
                 onClick={() => setViewMode('map')}
                 size="sm"

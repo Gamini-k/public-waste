@@ -15,7 +15,7 @@ function PublicNavigation() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const reduceMotion = useReducedMotion()
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const { session, profile } = useAuth()
   const { t } = useLanguage()
 
@@ -26,6 +26,7 @@ function PublicNavigation() {
     { href: '#how-it-works', label: t('navWorkflow') },
     { href: '#impact', label: t('navImpact') },
   ]
+  const activeHref = hash || (pathname === '/' ? '#home' : '')
 
   function closeMenu() {
     setMenuOpen(false)
@@ -47,13 +48,20 @@ function PublicNavigation() {
 
         <nav aria-label="Main navigation" className="hidden items-center gap-1 xl:flex">
           {pageLinks.map(({ href, label }) => (
-            <a
-              className="text-mist hover:bg-panel-soft hover:text-ink rounded-lg px-2.5 py-2 text-[0.8rem] font-medium transition"
-              href={pathname === '/' ? href : `/${href}`}
+            <Link
+              aria-current={
+                pathname === '/' && activeHref === href ? 'location' : undefined
+              }
+              className={`rounded-lg px-2.5 py-2 text-[0.8rem] font-medium transition ${
+                pathname === '/' && activeHref === href
+                  ? 'bg-neon/10 text-neon'
+                  : 'text-mist hover:bg-panel-soft hover:text-ink'
+              }`}
               key={href}
+              to={pathname === '/' ? href : `/${href}`}
             >
               {label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -136,14 +144,21 @@ function PublicNavigation() {
               className="mx-auto grid max-w-3xl gap-1 px-4 py-4"
             >
               {pageLinks.map(({ href, label }) => (
-                <a
-                  className="text-mist hover:bg-panel-soft hover:text-ink min-h-11 rounded-lg px-3 py-3 text-sm font-medium transition"
-                  href={pathname === '/' ? href : `/${href}`}
+                <Link
+                  aria-current={
+                    pathname === '/' && activeHref === href ? 'location' : undefined
+                  }
+                  className={`min-h-11 rounded-lg px-3 py-3 text-sm font-medium transition ${
+                    pathname === '/' && activeHref === href
+                      ? 'bg-neon/10 text-neon'
+                      : 'text-mist hover:bg-panel-soft hover:text-ink'
+                  }`}
                   key={href}
                   onClick={closeMenu}
+                  to={pathname === '/' ? href : `/${href}`}
                 >
                   {label}
-                </a>
+                </Link>
               ))}
               <Link
                 className="text-mist hover:bg-panel-soft hover:text-ink min-h-11 rounded-lg px-3 py-3 text-sm font-medium transition"

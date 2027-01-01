@@ -789,6 +789,7 @@ export function WardManagementModule({
                     ] as const
                   ).map(([tabKey, label]) => (
                     <Button
+                      aria-pressed={inspectorTab === tabKey}
                       key={tabKey}
                       onClick={() => setInspectorTab(tabKey)}
                       size="sm"
